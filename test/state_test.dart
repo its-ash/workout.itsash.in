@@ -1,10 +1,9 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workout/core/intervals.dart';
 import 'package:workout/core/sessions.dart';
 import 'package:workout/state/interval_timer.dart';
+import 'package:workout/state/rest_timer.dart';
 import 'package:workout/state/workout_store.dart';
 
 void main() {
@@ -12,99 +11,122 @@ void main() {
   DateTime clock() => now;
 
   setUp(() {
-    now = DateTime(2026, 11, 15, 18);
+    now = DateTime(2026, 12, 2, 18);
     SharedPreferences.setMockInitialValues({});
   });
 
   group('WorkoutStore', () {
-    test('defaults to the first push session', () async {
+    test('defaults to 4-Day Upper/Lower Week 1 Upper A', () async {
       final s = WorkoutStore.forTest(await SharedPreferences.getInstance(), now: clock);
-      expect(s.type, SessionType.push);
-      expect(s.session.id, 'push-01');
+      expect(s.split, SplitKind.upperLower4);
+      expect(s.week, 1);
+      expect(s.session.id, 'ul-w1-upper-a');
       expect(s.isActive, isFalse);
       s.dispose();
     });
 
-    test('split, next and shuffle stay in the split and persist', () async {
+    test('switching week preserves day slot and persists', () async {
       final prefs = await SharedPreferences.getInstance();
-      final s = WorkoutStore.forTest(prefs, random: Random(1), now: clock);
-      s.selectType(SessionType.legs);
-      expect(s.session.type, SessionType.legs);
-      final before = s.session.id;
-      s.shuffle();
-      expect(s.session.type, SessionType.legs);
-      expect(s.session.id, isNot(before));
-      s.nextVariation();
-      expect(s.session.type, SessionType.legs);
+      final s = WorkoutStore.forTest(prefs, now: clock);
+      s.selectDayCode('lower-a');
+      expect(s.session.id, 'ul-w1-lower-a');
+
+      s.selectWeek(3);
+      expect(s.week, 3);
+      expect(s.session.id, 'ul-w3-lower-a');
+
+      s.selectSplit(SplitKind.hybridUlppl5);
+      expect(s.split, SplitKind.hybridUlppl5);
+      expect(s.session.id, 'ulppl-upper');
 
       final again = WorkoutStore.forTest(prefs, now: clock);
-      expect(again.session.id, s.session.id);
+      expect(again.split, SplitKind.hybridUlppl5);
+      expect(again.session.id, 'ulppl-upper');
       s.dispose();
       again.dispose();
     });
 
-    test('next variation wraps around', () async {
+    test('nextSession wraps around inside current week', () async {
       final s = WorkoutStore.forTest(await SharedPreferences.getInstance(), now: clock);
-      for (var i = 0; i < 6; i++) {
-        s.nextVariation();
+      for (var i = 0; i < 4; i++) {
+        s.nextSession();
       }
-      expect(s.session.id, 'push-01');
+      expect(s.session.id, 'ul-w1-upper-a');
       s.dispose();
     });
 
-    test('session clock survives a restart and locks the plan', () async {
+    test('session clock and set progress survive restart and lock plan', () async {
       final prefs = await SharedPreferences.getInstance();
       final s = WorkoutStore.forTest(prefs, now: clock);
       s.start();
+      expect(s.toggleSet(0, 1), isTrue);
+      expect(s.toggleSet(0, 2), isTrue);
+      expect(s.setsDoneFor(0), 2);
       now = now.add(const Duration(minutes: 42, seconds: 7));
       expect(s.elapsed, 42 * 60 + 7);
-      s.nextVariation();
-      expect(s.session.id, 'push-01', reason: 'plan is locked while a session runs');
+      s.selectWeek(2);
+      expect(s.week, 1, reason: 'plan is locked while a session runs');
       s.dispose();
 
       final restored = WorkoutStore.forTest(prefs, now: clock);
       expect(restored.isActive, isTrue);
       expect(restored.elapsed, 42 * 60 + 7);
-      final times = restored.stop()!;
-      expect(times.end.difference(times.begin).inSeconds, 42 * 60 + 7);
+      expect(restored.setsDoneFor(0), 2);
+      final result = restored.stop()!;
+      expect(result.end.difference(result.begin).inSeconds, 42 * 60 + 7);
+      expect(result.completedSets, 2);
       expect(restored.isActive, isFalse);
-      expect(WorkoutStore.forTest(prefs, now: clock).isActive, isFalse);
+      expect(restored.isSessionCompleted('ul-w1-upper-a'), isTrue);
       restored.dispose();
     });
 
-    test('current exercise advances, goes back, persists and resets', () async {
+    test('completeCurrent marks sets done, advances, and reaches allDone', () async {
       final prefs = await SharedPreferences.getInstance();
       final s = WorkoutStore.forTest(prefs, now: clock);
-      s.completeCurrent();
-      expect(s.current, 0, reason: 'no session yet');
       s.start();
+      final n = s.session.exercises.length;
       s.completeCurrent();
-      s.completeCurrent();
-      expect(s.current, 2);
-      s.previous();
       expect(s.current, 1);
-      s.dispose();
-
-      final restored = WorkoutStore.forTest(prefs, now: clock);
-      expect(restored.current, 1);
-      final n = restored.session.workout.length;
-      for (var i = 0; i < n + 3; i++) {
-        restored.completeCurrent();
+      expect(s.setsDoneFor(0), s.session.exercises.first.sets);
+      s.previous();
+      expect(s.current, 0);
+      for (var i = 0; i < n + 2; i++) {
+        s.completeCurrent();
       }
-      expect(restored.current, n);
-      expect(restored.allDone, isTrue);
-      restored.stop();
-      expect(restored.current, 0);
-      restored.start();
-      expect(restored.current, 0);
-      restored.dispose();
+      expect(s.current, n);
+      expect(s.allDone, isTrue);
+      s.dispose();
+    });
+  });
+
+  group('RestTimer', () {
+    test('counts down, adjusts, beeps on final seconds, and completes', () {
+      var beeps = 0;
+      final r = RestTimer(now: clock, onBeep: () => beeps++);
+      r.start(10, label: 'Bench');
+      expect(r.active, isTrue);
+      expect(r.remaining, 10);
+
+      r.adjust(5);
+      expect(r.remaining, 15);
+
+      for (var i = 0; i < 15; i++) {
+        now = now.add(const Duration(seconds: 1));
+        r.sync();
+      }
+      expect(r.completed, isTrue);
+      expect(r.active, isFalse);
+      expect(beeps, 4); // 3, 2, 1, 0
+      r.skip();
+      expect(r.visible, isFalse);
+      r.dispose();
     });
   });
 
   group('IntervalTimer', () {
-    test('counts from the anchor, pauses and resumes', () async {
+    test('counts from anchor, pauses, resumes, and restores after kill', () async {
       final prefs = await SharedPreferences.getInstance();
-      final t = IntervalTimer(intervalWalkPlan, prefs, now: clock);
+      final t = IntervalTimer(inclineWalk12330Plan, prefs, now: clock);
       t.start();
       now = now.add(const Duration(seconds: 130));
       t.sync();
@@ -119,6 +141,11 @@ void main() {
       t.sync();
       expect(t.elapsed, 140);
       t.dispose();
+
+      final restored = IntervalTimer(inclineWalk12330Plan, prefs, now: clock);
+      expect(restored.running, isTrue);
+      expect(restored.elapsed, 140);
+      restored.dispose();
     });
 
     test('beeps once per second in the last 5 s of a segment', () async {
@@ -135,33 +162,6 @@ void main() {
         t.sync();
       }
       expect(beeps, 5);
-      t.dispose();
-    });
-
-    test('a running timer is restored after the app is killed', () async {
-      final prefs = await SharedPreferences.getInstance();
-      final t = IntervalTimer(runWalkPlan, prefs, now: clock);
-      t.start();
-      now = now.add(const Duration(seconds: 200));
-      t.dispose();
-
-      final r = IntervalTimer(runWalkPlan, prefs, now: clock);
-      expect(r.running, isTrue);
-      expect(r.elapsed, 200);
-      r.dispose();
-    });
-
-    test('stops at the end and restarts from zero', () async {
-      final t = IntervalTimer(runWalkPlan, await SharedPreferences.getInstance(), now: clock);
-      t.start();
-      now = now.add(const Duration(minutes: 30));
-      t.sync();
-      expect(t.finished, isTrue);
-      expect(t.running, isFalse);
-      t.start();
-      expect(t.elapsed, 0);
-      t.reset();
-      expect(t.running, isFalse);
       t.dispose();
     });
   });

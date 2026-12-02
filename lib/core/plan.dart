@@ -1,50 +1,79 @@
+import 'intervals.dart';
 import 'sessions.dart';
-
-/// One exercise row: `Barbell Bench Press` + `4 sets x 5-8 reps · RIR 1-2 · ...`.
-class WorkoutLine {
-  const WorkoutLine({required this.name, required this.plan, required this.raw});
-
-  final String name;
-  final String plan;
-  final String raw;
-
-  bool get isRunWalk => name == runWalkName;
-
-  factory WorkoutLine.parse(String line) {
-    final sep = line.indexOf(' - ');
-    final name = sep > -1 ? line.substring(0, sep) : line;
-    final plan = sep > -1 ? line.substring(sep + 3) : '';
-    return WorkoutLine(name: name, plan: plan.split(', ').join(' · '), raw: line);
-  }
-}
 
 /// Seconds of work per set, used for the session length estimate.
 const workSecondsPerSet = 40;
 
-/// Rough time for one line: `N min`, or sets x (work + rest).
-int estimateSeconds(String line) {
-  final mins = RegExp(r'(\d+) min\b').firstMatch(line);
-  if (mins != null) return int.parse(mins.group(1)!) * 60;
-  final sets = int.tryParse(RegExp(r'(\d+) sets?\b').firstMatch(line)?.group(1) ?? '') ?? 0;
-  final rest = int.tryParse(RegExp(r'rest (\d+)s').firstMatch(line)?.group(1) ?? '') ?? 0;
-  return sets * (workSecondsPerSet + rest);
+/// Rough duration in seconds for one exercise (lifting or cardio finisher).
+int estimateExerciseSeconds(WorkoutExercise ex) {
+  if (ex.isCardio) {
+    final plan = allCardioPlans.where((p) => p.id == ex.cardioPlanId).firstOrNull;
+    return plan?.totalSeconds ?? 1200;
+  }
+  final work = ex.tempo != null ? 45 : workSecondsPerSet;
+  return ex.sets * (work + ex.restSeconds);
 }
 
-int estimateMinutes(WorkoutSession s) => (s.workout.fold<int>(0, (a, l) => a + estimateSeconds(l)) / 60).round();
-
-/// `Variation 2 of 6 · 9 exercises · ~68 min`.
-String sessionMeta(WorkoutSession s) {
-  final pool = sessionsOf(s.type);
-  final idx = pool.indexWhere((p) => p.id == s.id);
-  return 'Variation ${idx + 1} of ${pool.length} · ${s.workout.length} exercises · ~${estimateMinutes(s)} min';
+/// Rough duration in minutes for a session (lifting + cardio finisher).
+int estimateMinutes(WorkoutSession s) {
+  final totalSeconds = s.exercises.fold<int>(0, (a, e) => a + estimateExerciseSeconds(e));
+  return (totalSeconds / 60).round();
 }
+
+/// Rough lifting-only duration in minutes.
+int estimateLiftingMinutes(WorkoutSession s) {
+  final liftingSeconds = s.exercises.where((e) => !e.isCardio).fold<int>(0, (a, e) => a + estimateExerciseSeconds(e));
+  return ((liftingSeconds + 300) / 60).round();
+}
+
+/// Compact summary string, e.g. `21 sets · 7 moves · ~58 min`.
+String sessionMeta(WorkoutSession s) =>
+    '${s.totalSets} sets · ${s.exercises.length} moves · ~${estimateMinutes(s)} min';
 
 /// `05:07`, or `1:02:09` past an hour.
 String clockLabel(int secs) {
+  final clamped = secs < 0 ? 0 : secs;
   String pad(int n) => n.toString().padLeft(2, '0');
-  final h = secs ~/ 3600, m = (secs % 3600) ~/ 60, s = secs % 60;
+  final h = clamped ~/ 3600, m = (clamped % 3600) ~/ 60, s = clamped % 60;
   return h > 0 ? '$h:${pad(m)}:${pad(s)}' : '${pad(m)}:${pad(s)}';
 }
 
 /// `4:05` (minutes not padded), for countdowns.
-String shortClock(int secs) => '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
+String shortClock(int secs) {
+  final clamped = secs < 0 ? 0 : secs;
+  return '${clamped ~/ 60}:${(clamped % 60).toString().padLeft(2, '0')}';
+}
+
+/// Group of exercises for rendering: either a single straight-set exercise or
+/// a paired Week 3 antagonist superset (`A1` + `A2`, etc.).
+class ExerciseBlock {
+  const ExerciseBlock({required this.indices, this.pairGroup});
+
+  final List<int> indices;
+  final String? pairGroup;
+
+  bool get isSuperset => pairGroup != null && indices.length > 1;
+}
+
+/// Groups consecutive exercises that share a superset letter (`A`, `B`, `C`, `D`).
+List<ExerciseBlock> groupExerciseBlocks(List<WorkoutExercise> exercises) {
+  final blocks = <ExerciseBlock>[];
+  var i = 0;
+  while (i < exercises.length) {
+    final group = exercises[i].pairGroup;
+    if (group != null && i + 1 < exercises.length && exercises[i + 1].pairGroup == group) {
+      final indices = <int>[i];
+      var j = i + 1;
+      while (j < exercises.length && exercises[j].pairGroup == group) {
+        indices.add(j);
+        j++;
+      }
+      blocks.add(ExerciseBlock(indices: indices, pairGroup: group));
+      i = j;
+    } else {
+      blocks.add(ExerciseBlock(indices: [i]));
+      i++;
+    }
+  }
+  return blocks;
+}

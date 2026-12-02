@@ -5,62 +5,55 @@ Android version of the Nuxt PWA. Repo: its-ash/workout.itsash.in, branch
 workout.itsash.in). The PWA is kept, unchanged, on branch `master`. The repo
 name differs from the store id `workout`: `store.json` has the repo, and
 Settings passes `UiUpdateSection(storeId: 'workout', repo: 'workout.itsash.in')`.
-Push/Pull/Legs gym planner, offline. One home screen: split picker
-(`UiSegmentedControl`), session card (shuffle / next variation), exercise list,
-and a bottom bar with Start, then the session clock and Stop (dialog: Stop, or
-Stop & export to Calendar). Export opens `SessionCompleteSheet`: it renders
-`SessionSummaryCard` (360 dp wide, PNG at 3x = 1080 px) from a
-`RepaintBoundary`, saves it to `Pictures/Workout` (MediaStore), then opens the
-calendar insert with the image's location in the description. Calendar insert
-intents cannot attach files, so the image itself is in the gallery; Share sends
-it anywhere (FileProvider, `res/xml/file_paths.xml`). App bar: stretching routine sheet, interval walk timer,
-Settings. The run/walk row in every session opens the run/walk timer.
-While a session runs, `_CurrentExercise` replaces the session card: a big demo,
-name and plan, Completed (next exercise) and Previous; rows show done /
-current. Interval timers open full screen (`IntervalTimerDialog`, huge clock,
-speed and incline for treadmill use).
+Evidence-based body recomposition gym planner, offline. Obsidian Dark
+(`#0D0F0E`) + Electric Volt (`#CCF82A`) UI with flush bottom navigation
+(`VoltBottomNav`: **Home**, **Cardio**, **Plan**) and root `PopScope` exit
+confirmation dialog (`Exit Workout?`). Home keeps a simple low-data layout:
+compact week pills, horizontal peekable Volt workout plan carousel (`Start
+Workout ->`), and clean dark exercise rows ending with an auto-appended cardio
+finisher (`isCardio`). While a session runs, bottom navigation switches to the
+session clock and Stop bar (`UiBottomBar`), and `ActiveWorkoutView` shows
+session progress, interactive set check-off pills with an auto-starting
+`RestTimer` countdown, cardio finisher timer launch, and a tappable queue.
+Export opens `SessionCompleteSheet`: renders `SessionSummaryCard` (360 dp wide,
+PNG at 3x = 1080 px) from a `RepaintBoundary`, saves to `Pictures/Workout`,
+opens Calendar insert, and supports Share.
 
 ## Code layout
 
 - `lib/core/` (pure Dart, tested in `test/core_test.dart`):
-  - `sessions.dart`: the program, ported line for line from the web app's
-    `src/workout-sessions.ts`. Lines are `Name - plan, plan`.
-  - `plan.dart`: `WorkoutLine.parse`, length estimate (40 s per set + rest),
-    `sessionMeta`, clock labels.
-  - `intervals.dart`: `IntervalPlan` (segment at time, time left, progress,
-    calories = MET x 3.5 x 70 kg / 200 per min), `runWalkPlan`, `intervalWalkPlan`.
+  - `sessions.dart`: `SplitKind` (4-Day Upper/Lower default with Weeks 1–4 +
+    Week 5 Deload, plus 3-Day Full-Body, 5-Day Hybrid ULPPL, 6-Day PPL),
+    `WorkoutExercise` (with auto-appended `cardioPlanId` finisher), `WorkoutSession`.
+  - `blueprint.dart`: `cycleWeeks`, `scheduleForSplit`, `volumeForSplit`,
+    `recompGuardrails`, `executionRules`, `warmUpChecklist`.
+  - `plan.dart`: session length estimate (lifting + cardio), superset block
+    grouping (`groupExerciseBlocks`), clock labels.
+  - `intervals.dart`: `IntervalPlan` and conditioning protocols
+    (`inclineWalk12330Plan`, `hiitCardioPlan`, `zone2WalkPlan`,
+    `intervalWalkPlan`, `runWalkPlan`).
   - `stretches.dart`: the 20 stretches and their GIF file names.
-  - `matcher.dart`: port of the web's `findGifForWorkout`. Used only by
-    `tool/import_web.dart`, not at runtime.
+  - `matcher.dart`: canonical exercise matcher used by `tool/import_web.dart`.
 - `lib/data/demos.dart`: `DemoLibrary` over `assets/data/demos.json`, keyed
-  `<split>|<exercise name>` (the matcher depends on the split).
-- `lib/state/`: `WorkoutStore` (split, variation, session start time, current
-  exercise index, all in `shared_preferences`) and `IntervalTimer` (wall-clock
-  anchor in prefs, beeps once a second in the last 5 s of a segment). Both take
-  a `now` for tests. `LiveStatus` mirrors them to ongoing notifications (id 1
-  session, counting up with the current exercise; id 2 interval timer,
-  counting down with speed and incline) and to keep-screen-on. It only calls
-  the platform when the visible text changes; Android ticks the clocks.
+  `<focus>|<exercise name>`.
+- `lib/theme/bento_palette.dart`: Obsidian Dark + Electric Volt palette.
+- `lib/state/`: `WorkoutStore` (split, week, session, weekly completions,
+  active session start/exercise/sets in `shared_preferences`), `RestTimer`
+  (wall-clock between-set rest countdown), `IntervalTimer` (wall-clock anchor
+  in prefs, beeps last 5 s of a segment), and `LiveStatus` (ongoing Android
+  notifications and keep-screen-on).
 - `lib/platform/platform_channel.dart` + `MainActivity.kt`: channel
-  `com.itsash.workout/platform`: `beep` (ToneGenerator, alarm stream),
-  `keepScreenOn`, `addToCalendar` (ACTION_INSERT on CalendarContract, falls
-  back to the Google Calendar web URL), `saveImage`, `shareImage`,
-  `showTimerNotification` (chronometer notification, channel `timer`, icon
-  `drawable/ic_stat_workout`, asks POST_NOTIFICATIONS on Android 13+),
-  `cancelNotification`.
-- `lib/screens/`, `lib/widgets/`: UI from the shared theme only. GIFs sit on a
-  white tile (`DemoGif`) in both modes. Gold accent `0xFFD4AF37` and dark mode
-  by default (`themeMode: ThemeMode.dark` in `main.dart`, the user's request,
-  an exception to the workspace light default); the icon uses the web's
-  `#C8FF4D` on `#111411`.
+  `com.itsash.workout/platform`.
+- `lib/screens/`, `lib/widgets/`: UI built on the shared theme with Obsidian
+  Dark (`#0D0F0E`) and Electric Volt (`#CCF82A`) accent (`themeMode: ThemeMode.dark`
+  in `main.dart`). GIFs sit on a white tile (`DemoGif`) with a subtle neutral outline.
 
 ## Demo assets
 
-`assets/gifs/` and `assets/data/demos.json` are generated:
-`make import WEB=<checkout of workout.itsash.in>`. It bundles only the GIFs
-used by the program and the stretches (~10 MB of 125 MB). Re-run it after
-changing `sessions.dart` or `stretches.dart`; `test/core_test.dart` fails if a
-line has no demo or a GIF is missing or unused.
+`assets/gifs/` and `assets/data/demos.json` are generated by
+`dart run tool/import_web.dart` (reads `origin/master` by default, or pass a
+local checkout path). Re-run after editing `sessions.dart` or `stretches.dart`;
+`test/core_test.dart` verifies every exercise has a bundled GIF and none are unused.
 
 ## Behaviour notes
 

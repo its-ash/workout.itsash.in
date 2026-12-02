@@ -1,288 +1,663 @@
 <!doctype html>
-<!--
-  Ash Store landing page template. Canonical copy: ash-store/store-kit/landing.html.
-  Copy it to an app repo root as index.html. It reads ./store.json and the
-  latest GitHub release at load time, so it needs no edits per app.
-  With "catalog": true in store.json it also lists every Ash Store app.
-  Light theme in the style of an app store listing page.
--->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="theme-color" content="#ffffff">
-<title>Ash Store app</title>
-<meta name="description" content="">
-<link rel="icon" href="">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0D0F0E">
+<title>Workout — Evidence-Based 4-Week Gym Planner for Android</title>
+<meta name="description" content="Offline Android gym planner with a 4-week progressive recomposition rotation, animated exercise demos, auto cardio finishers, and set rest timers.">
+<link rel="icon" href="assets/icon/logo-1024.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #ffffff; --surface: #f8f9fa; --text: #202124; --muted: #5f6368; --subtle: #80868b;
-    --border: #dadce0; --divider: #e8eaed;
-    --green: #01875f; --green-hover: #056449; --green-soft: #e6f3ef; --on-green: #ffffff;
-    --chip: #f1f3f4;
-    --shadow: 0 1px 2px rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15);
+    --bg: #0D0F0E;
+    --surface: #171A18;
+    --surface-2: #212623;
+    --border: #262C28;
+    --text: #F4F7F4;
+    --muted: #9AA39C;
+    --subtle: #6B736D;
+    --volt: #CCF82A;
+    --volt-hover: #D8FF4D;
+    --on-volt: #0D1009;
+    --volt-muted: #33420D;
+    --radius-card: 24px;
+    --radius-row: 18px;
+    --radius-pill: 999px;
   }
   * { box-sizing: border-box; }
-  html { color-scheme: light; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.5 Roboto, "Google Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
-  a { color: var(--green); text-decoration: none; }
+  html { color-scheme: dark; scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--volt); text-decoration: none; }
   a:hover { text-decoration: underline; }
-  .wrap { max-width: 1024px; margin: 0 auto; padding: 0 24px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 
-  /* Top bar */
-  .topbar { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--divider); }
-  .topbar .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-  .brand { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 20px; font-weight: 400; }
+  /* Sticky Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(13, 15, 14, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    gap: 16px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.01em;
+  }
   .brand:hover { text-decoration: none; }
-  .brand .logo { width: 32px; height: 32px; border-radius: 8px; overflow: hidden; display: block; }
-  .brand .logo svg { width: 100%; height: 100%; display: block; }
-  .tabs { display: flex; gap: 4px; }
-  .tabs a { color: var(--muted); font-weight: 500; padding: 8px 14px; border-radius: 20px; }
-  .tabs a:hover { background: var(--chip); text-decoration: none; }
+  .brand img {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .nav { display: flex; align-items: center; gap: 6px; }
+  .nav a {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 14px;
+    border-radius: var(--radius-pill);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .nav a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+  .nav a.nav-cta {
+    background: var(--volt);
+    color: var(--on-volt);
+    font-weight: 700;
+  }
+  .nav a.nav-cta:hover { background: var(--volt-hover); color: var(--on-volt); }
 
-  /* App header */
-  .hero { display: grid; grid-template-columns: 1fr auto; gap: 32px; padding: 40px 0 8px; align-items: start; }
-  h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 500; line-height: 1.1; margin: 0 0 12px; letter-spacing: 0; }
-  .dev { font-size: 16px; font-weight: 500; }
-  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
-  .hero img.icon { width: 240px; height: 240px; border-radius: 48px; box-shadow: var(--shadow); background: var(--surface); object-fit: cover; }
-  .hero .icon-sm { display: none; }
+  /* Hero */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(290px, 340px);
+    gap: 48px;
+    align-items: center;
+    padding: 56px 0 40px;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--volt);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  h1 {
+    font-size: clamp(2.2rem, 5vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.03em;
+    margin: 18px 0 14px;
+    text-wrap: balance;
+  }
+  h1 span { color: var(--volt); }
+  .lead {
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.6;
+    margin: 0;
+    max-width: 540px;
+  }
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .stats li {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 16px;
+    min-width: 96px;
+  }
+  .stats .v {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .stats .l { font-size: 12px; color: var(--muted); }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: var(--radius-pill);
+    font-weight: 700;
+    font-size: 15px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    transition: transform 150ms ease, background-color 150ms ease;
+  }
+  .btn:hover { background: var(--surface-2); text-decoration: none; }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary {
+    background: var(--volt);
+    color: var(--on-volt);
+    border-color: var(--volt);
+    box-shadow: 0 10px 28px -8px rgba(204, 248, 42, 0.38);
+  }
+  .btn.primary:hover { background: var(--volt-hover); color: var(--on-volt); }
+  .meta-note {
+    margin-top: 14px;
+    color: var(--subtle);
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
 
-  .stats { display: flex; align-items: center; margin: 28px 0 0; padding: 0; list-style: none; }
-  .stats li { padding: 0 24px; text-align: center; position: relative; min-width: 84px; }
-  .stats li:first-child { padding-left: 0; }
-  .stats li + li::before { content: ""; position: absolute; left: 0; top: 50%; transform: translateY(-50%); height: 24px; border-left: 1px solid var(--divider); }
-  .stats .v { font-weight: 500; font-size: 14px; color: var(--text); white-space: nowrap; }
-  .stats .l { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  /* Live Phone UI Mockup */
+  .phone {
+    background: #0A0C0B;
+    border: 1px solid var(--border);
+    border-radius: 34px;
+    padding: 16px;
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55);
+  }
+  .phone-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .phone-title { font-weight: 800; font-size: 17px; line-height: 1.1; }
+  .phone-sub { font-size: 11px; color: var(--muted); }
+  .phone-icons { display: flex; gap: 6px; }
+  .dot-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .dot-btn.volt { background: var(--volt); color: var(--on-volt); }
+  .dot-btn.dark { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .pill-row { display: flex; gap: 6px; margin-bottom: 12px; overflow: hidden; }
+  .mini-pill {
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
+    font-size: 10px;
+    font-weight: 700;
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .mini-pill.active { background: var(--volt); color: var(--on-volt); border-color: transparent; }
+  .volt-card {
+    background: var(--volt);
+    color: var(--on-volt);
+    border-radius: 22px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 12px 26px -8px rgba(204, 248, 42, 0.35);
+  }
+  .vc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .vc-eyebrow { font-size: 10px; font-weight: 700; color: var(--volt-muted); }
+  .vc-name { font-size: 20px; font-weight: 800; line-height: 1.15; margin-top: 2px; }
+  .vc-sub { font-size: 11px; font-weight: 600; color: var(--volt-muted); margin-top: 2px; }
+  .vc-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.42);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+  }
+  .vc-meta { font-size: 11px; font-weight: 700; color: var(--volt-muted); margin: 14px 0 10px; font-variant-numeric: tabular-nums; }
+  .vc-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: var(--on-volt);
+    color: #fff;
+    border-radius: var(--radius-pill);
+    height: 36px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .phone-sec {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .phone-sec span:last-child { color: var(--volt); }
+  .ex-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 9px 10px;
+    margin-bottom: 7px;
+  }
+  .ex-row:last-child { margin-bottom: 0; }
+  .ex-name { font-size: 12px; font-weight: 700; color: var(--text); }
+  .ex-meta { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ex-play {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--volt);
+    color: var(--on-volt);
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 800;
+    flex: none;
+  }
 
-  .ctas { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 28px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 28px; border-radius: 8px;
-    font-weight: 500; font-size: 14px; border: 1px solid var(--border); background: var(--bg); color: var(--green); }
-  .btn:hover { text-decoration: none; background: var(--green-soft); }
-  .btn.install { background: var(--green); color: var(--on-green); border-color: var(--green); min-width: 200px; }
-  .btn.install:hover { background: var(--green-hover); }
-  .btn svg { width: 20px; height: 20px; }
-  .note { color: var(--muted); font-size: 12px; margin-top: 16px; display: flex; align-items: center; gap: 6px; }
-  .note svg { width: 16px; height: 16px; flex: none; }
+  /* Sections */
+  section { padding: 32px 0; }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  h2 {
+    font-size: clamp(1.35rem, 2.6vw, 1.85rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  .sec-sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
 
-  /* Body sections */
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; padding: 32px 0 0; }
-  section { margin: 0 0 40px; }
-  .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-  h2 { font-size: 22px; font-weight: 500; margin: 0; }
-  .sec-head a.arrow { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
-  .sec-head a.arrow:hover { background: var(--chip); }
-  .sec-head a.arrow svg { width: 22px; height: 22px; }
-  .desc { white-space: pre-line; color: var(--muted); font-size: 14px; line-height: 1.6; }
-  .updated { margin-top: 20px; }
-  .updated .l { font-weight: 500; color: var(--text); }
-  .updated .v { color: var(--muted); }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-  .chip { display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-weight: 500; font-size: 14px; }
+  .grid-5 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 12px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 20px;
+  }
+  .card.highlight {
+    background: var(--volt);
+    color: var(--on-volt);
+    border-color: var(--volt);
+  }
+  .card.highlight .tag,
+  .card.highlight p { color: var(--volt-muted); }
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--volt);
+    margin-bottom: 8px;
+  }
+  .card h3 { font-size: 17px; font-weight: 700; margin: 0 0 6px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+  .metric {
+    font-size: 24px;
+    font-weight: 800;
+    margin: 2px 0 4px;
+    font-variant-numeric: tabular-nums;
+  }
 
-  .safety { border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
-  .safety .row { display: flex; gap: 16px; align-items: flex-start; padding: 8px 0; }
-  .safety .row svg { width: 22px; height: 22px; color: var(--muted); flex: none; margin-top: 1px; }
-  .safety .t { color: var(--text); }
-  .safety .s { color: var(--muted); font-size: 12px; }
+  .steps { margin: 0; padding-left: 20px; color: var(--muted); }
+  .steps li { margin: 10px 0; padding-left: 4px; }
+  .steps strong { color: var(--text); }
+  .whatsnew { white-space: pre-line; color: var(--muted); font-size: 14px; }
 
-  ol.steps { margin: 0; padding-left: 20px; color: var(--muted); }
-  ol.steps li { margin: 8px 0; padding-left: 4px; }
-  .whatsnew { color: var(--muted); white-space: pre-line; max-height: 12em; overflow: hidden; }
+  /* More apps */
+  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .app {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-row);
+    color: var(--text);
+  }
+  .app:hover { background: var(--surface-2); text-decoration: none; }
+  .app img { width: 52px; height: 52px; border-radius: 13px; flex: none; object-fit: cover; }
+  .app .name { font-weight: 700; font-size: 14px; }
+  .app .tag-line {
+    color: var(--muted);
+    font-size: 12px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 
-  /* Sidebar */
-  aside h3 { font-size: 18px; font-weight: 500; margin: 0 0 16px; }
-  .side-links a { display: flex; align-items: center; gap: 16px; padding: 10px 0; color: var(--text); }
-  .side-links a:hover { text-decoration: none; color: var(--green); }
-  .side-links svg { width: 20px; height: 20px; color: var(--muted); flex: none; }
-
-  /* App list (catalog and "more apps") */
-  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 24px; }
-  aside .apps { grid-template-columns: 1fr; }
-  .app { display: flex; gap: 16px; align-items: center; padding: 8px; margin: 0 -8px; border-radius: 8px; color: var(--text); }
-  .app:hover { background: var(--surface); text-decoration: none; }
-  .app img { width: 64px; height: 64px; border-radius: 14px; flex: none; background: var(--surface); box-shadow: 0 1px 2px rgba(60,64,67,.2); object-fit: cover; }
-  .app .name { font-weight: 400; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .app .tag { color: var(--muted); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .app .cat { color: var(--subtle); font-size: 12px; }
-
-  footer { color: var(--muted); font-size: 12px; padding: 24px 0 40px; border-top: 1px solid var(--divider); margin-top: 24px; }
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 28px 0 44px;
+    margin-top: 28px;
+    color: var(--subtle);
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
   footer a { color: var(--muted); }
   [hidden] { display: none !important; }
 
-  @media (max-width: 840px) {
-    main { grid-template-columns: 1fr; gap: 0; }
-    .hero { grid-template-columns: 1fr; padding-top: 24px; }
-    .hero img.icon { display: none; }
-    .hero .icon-sm { display: flex; gap: 20px; align-items: center; }
-    .hero .icon-sm img { width: 72px; height: 72px; border-radius: 16px; box-shadow: var(--shadow); flex: none; }
-    .hero .icon-sm h1 { font-size: 24px; margin: 0 0 4px; }
-    .hero .title-lg { display: none; }
-    .stats { overflow-x: auto; }
-    .stats li { padding: 0 16px; }
-    .btn.install { flex: 1; }
-    .tabs a.hide-sm { display: none; }
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: 1fr; padding-top: 32px; gap: 32px; }
+    .phone { max-width: 340px; margin: 0 auto; width: 100%; }
+    .nav a.hide-sm { display: none; }
   }
 </style>
 </head>
 <body>
-<div class="topbar">
+<header class="topbar">
   <div class="wrap">
-    <a class="brand" href="https://store.itsash.in/"><span class="logo" aria-hidden="true"><svg viewBox="0 0 1024 1024"><defs><linearGradient id="asBg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#1A73E8"/><stop offset="100%" stop-color="#3B4CE2"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#asBg)"/><path d="M 408 358 V 314 C 408 258 452 216 512 216 C 572 216 616 258 616 314 V 358" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round"/><rect x="276" y="348" width="472" height="436" rx="92" fill="#FFFFFF"/><rect x="364" y="436" width="132" height="132" rx="36" fill="#1A73E8"/><rect x="528" y="436" width="132" height="132" rx="36" fill="#34A853"/><rect x="364" y="600" width="132" height="132" rx="36" fill="#FBBC04"/><rect x="528" y="600" width="132" height="132" rx="36" fill="#EA4335"/></svg></span><span>Ash Store</span></a>
-    <nav class="tabs">
-      <a class="hide-sm" href="https://store.itsash.in/">Apps</a>
-      <a class="hide-sm" id="nav-releases" href="#">Releases</a>
-      <a id="nav-github" href="#">GitHub</a>
+    <a class="brand" href="https://workout.itsash.in/">
+      <img id="nav-icon" src="assets/icon/logo-1024.png" alt="Workout icon">
+      <span id="nav-name">Workout</span>
+    </a>
+    <nav class="nav">
+      <a class="hide-sm" href="#cycle">4-Week Cycle</a>
+      <a class="hide-sm" href="#features">Features</a>
+      <a class="hide-sm" id="nav-releases" href="https://github.com/its-ash/workout.itsash.in/releases">Releases</a>
+      <a id="nav-github" href="https://github.com/its-ash/workout.itsash.in">GitHub</a>
+      <a class="nav-cta" id="nav-download" href="https://github.com/its-ash/workout.itsash.in/releases/latest/download/workout.apk">Install</a>
     </nav>
   </div>
-</div>
+</header>
 
 <div class="wrap">
-  <header class="hero">
+  <section class="hero">
     <div>
-      <div class="icon-sm">
-        <img id="icon-sm" alt="">
-        <div><h1 id="name-sm"></h1><div class="dev"><a href="https://itsash.in">itsash.in</a></div></div>
-      </div>
-      <div class="title-lg">
-        <h1 id="name"></h1>
-        <div class="dev"><a href="https://itsash.in">itsash.in</a></div>
-      </div>
-      <div class="sub" id="tagline"></div>
+      <div class="eyebrow">Android · 100% Offline · Open Source</div>
+      <h1>Train smarter for <span>fat loss &amp; muscle growth.</span></h1>
+      <p class="lead" id="tagline">Evidence-based 4-week progressive gym planner with animated demos, set rest countdowns, and built-in cardio finishers. Zero accounts, zero ads.</p>
 
       <ul class="stats">
         <li><div class="v" id="stat-version">Latest</div><div class="l">Version</div></li>
-        <li id="stat-size-li" hidden><div class="v" id="stat-size"></div><div class="l">Download</div></li>
-        <li><div class="v">Free</div><div class="l">No account</div></li>
-        <li id="stat-cat-li" hidden><div class="v" id="stat-cat"></div><div class="l">Category</div></li>
+        <li id="stat-size-li" hidden><div class="v" id="stat-size"></div><div class="l">APK Size</div></li>
+        <li><div class="v">99 GIFs</div><div class="l">Offline Demos</div></li>
+        <li><div class="v">4 Splits</div><div class="l">10–15 Sets/wk</div></li>
       </ul>
 
       <div class="ctas">
-        <a class="btn install" id="download" href="#">Install</a>
-        <a class="btn" id="store-link" href="https://store.itsash.in/">Get Ash Store</a>
+        <a class="btn primary" id="download" href="https://github.com/its-ash/workout.itsash.in/releases/latest/download/workout.apk">Download APK →</a>
+        <a class="btn" href="https://store.itsash.in/">Get Ash Store</a>
       </div>
-      <div class="note">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 1H7c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 18H7V5h10v14z"/></svg>
-        <span>This app is available for Android phones and tablets</span>
+      <div class="meta-note">
+        <span>Requires Android 8.0+</span>
+        <span>·</span>
+        <span>SHA-256 verified release</span>
+        <span id="updated-wrap" hidden>· Updated <span id="updated-date"></span></span>
       </div>
     </div>
-    <img class="icon" id="icon" alt="">
-  </header>
 
-  <main>
-    <div>
-      <section id="about" hidden>
-        <div class="sec-head"><h2>About this app</h2>
-          <a class="arrow" id="about-arrow" href="#" aria-label="Source code"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></a>
+    <div class="phone" aria-label="App interface preview">
+      <div class="phone-top">
+        <div>
+          <div class="phone-title">Workout</div>
+          <div class="phone-sub">4-Day U/L · W1 Foundation</div>
         </div>
-        <div class="desc" id="description"></div>
-        <div class="updated" id="updated" hidden><div class="l">Updated on</div><div class="v" id="updated-date"></div></div>
-        <div class="chips" id="chips"></div>
-      </section>
-
-      <section id="catalog" hidden>
-        <div class="sec-head"><h2>Apps</h2></div>
-        <div class="apps" id="apps"></div>
-      </section>
-
-      <section id="news" hidden>
-        <div class="sec-head"><h2>What's new</h2>
-          <a class="arrow" id="news-arrow" href="#" aria-label="Release notes"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/></svg></a>
+        <div class="phone-icons">
+          <div class="dot-btn volt">≡</div>
+          <div class="dot-btn dark">⚙</div>
         </div>
-        <div class="whatsnew" id="whatsnew"></div>
-      </section>
-
-      <section>
-        <div class="sec-head"><h2>Data safety</h2></div>
-        <div class="safety">
-          <div class="row"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
-            <div><div class="t">Open source</div><div class="s">Every line of code is public on GitHub</div></div></div>
-          <div class="row"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-            <div><div class="t">No account needed</div><div class="s">Install and use it without signing up</div></div></div>
-          <div class="row"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
-            <div><div class="t">Verified download</div><div class="s">Each release ships with a SHA-256 checksum</div></div></div>
+      </div>
+      <div class="pill-row">
+        <span class="mini-pill active">W1 · Foundation</span>
+        <span class="mini-pill">W2 · Heavy</span>
+        <span class="mini-pill">W3 · Supersets</span>
+      </div>
+      <div class="volt-card">
+        <div class="vc-top">
+          <div>
+            <div class="vc-eyebrow">Workout Plan · Mon</div>
+            <div class="vc-name">Upper A</div>
+            <div class="vc-sub">Incline Push &amp; Vertical Pull</div>
+          </div>
+          <div class="vc-badge">UL</div>
         </div>
-      </section>
+        <div class="vc-meta">8 Exercises · ~85 min</div>
+        <div class="vc-cta">Start Workout →</div>
+      </div>
+      <div class="phone-sec">
+        <span>Exercises</span>
+        <span>Upper A · 8 moves</span>
+      </div>
+      <div class="ex-row">
+        <div>
+          <div class="ex-name">30° Incline Barbell Bench Press</div>
+          <div class="ex-meta">4 × 8–10 · 2 RIR · 2 min</div>
+        </div>
+        <div class="ex-play">▶</div>
+      </div>
+      <div class="ex-row">
+        <div>
+          <div class="ex-name">Wide-Pronated Lat Pulldown</div>
+          <div class="ex-meta">4 × 8–12 · 2 RIR · 2 min</div>
+        </div>
+        <div class="ex-play">▶</div>
+      </div>
+      <div class="ex-row">
+        <div>
+          <div class="ex-name">12-3-30 Incline Walk</div>
+          <div class="ex-meta">30 min · 12% grade · 3.0 mph</div>
+        </div>
+        <div class="ex-play">⏱</div>
+      </div>
+    </div>
+  </section>
 
-      <section>
-        <div class="sec-head"><h2>How to install</h2></div>
+  <section id="cycle">
+    <div class="sec-head">
+      <div>
+        <h2>4-Week Progressive Rotation + Deload</h2>
+        <p class="sec-sub">Locked movement slots with planned equipment and stimulus shifts across every week.</p>
+      </div>
+    </div>
+    <div class="grid-5">
+      <div class="card highlight">
+        <span class="tag">Week 1 · 85 Sets</span>
+        <h3>Full-ROM Foundation</h3>
+        <p>Straight sets with 3-1-1-0 tempo and deep stretch mechanics at 1–2 RIR.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Week 2 · 85 Sets</span>
+        <h3>Heavy Tension</h3>
+        <p>Strength-biased 5–8 rep primary compounds with 2.5–3 min rest to preserve output.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Week 3 · 88 Sets</span>
+        <h3>Antagonist Supersets</h3>
+        <p>Opposing muscle pairings (A1/A2–D1/D2) cut workout length while keeping rep quality high.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Week 4 · 85 Sets</span>
+        <h3>Peak Intensification</h3>
+        <p>Crisp straight compounds plus final-set drop sets, rest-pause, and lengthened partials.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Week 5 · 50 Sets</span>
+        <h3>Recovery Deload</h3>
+        <p>Half volume at 3–4 RIR to clear joint and CNS fatigue before starting Cycle 2 heavier.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="sec-head">
+      <div>
+        <h2>Built for the Gym Floor</h2>
+        <p class="sec-sub">Fast, simple, offline-first design with zero clutter between sets.</p>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="tag">Splits</span>
+        <h3>4 Evidence-Based Splits</h3>
+        <p>Defaults to 4-Day Upper/Lower, plus 3-Day Full-Body, 5-Day Hybrid ULPPL, and 6-Day Push/Pull/Legs.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Conditioning</span>
+        <h3>Auto Cardio Finisher</h3>
+        <p>Every session ends with a matched cardio protocol (12-3-30 Incline Walk, Zone 2 Walk, Low-Impact HIIT, or Interval Walk) and full-screen pace timer.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Set Logging</span>
+        <h3>Auto Rest Countdown</h3>
+        <p>Tap sets to log progress and auto-start the prescribed rest timer with -15s/+15s controls and countdown beeps.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Form Guides</span>
+        <h3>99 Offline GIF Demos</h3>
+        <p>Every exercise includes an animated demo, target muscle tags, coaching cues, and step-by-step instructions in English and Hindi.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Export</span>
+        <h3>Calendar &amp; Summary Card</h3>
+        <p>Stop &amp; export saves a 1080px dark-volt summary PNG to Pictures/Workout, opens Calendar insert, and shares anywhere.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Privacy</span>
+        <h3>No Account, No Tracking</h3>
+        <p>All workout state and timers stay on your device. Internet is used only to check for GitHub release updates.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="grid-2">
+      <div class="card">
+        <span class="tag">Install</span>
+        <h3>How to install on Android</h3>
         <ol class="steps">
-          <li>Tap <b>Install</b> on your Android phone to download the APK.</li>
-          <li>Open the file. If Android asks, allow your browser to <b>install unknown apps</b>.</li>
-          <li id="step-store">Or install <a href="https://store.itsash.in/">Ash Store</a> once and get every app and its updates from there.</li>
+          <li>Tap <strong>Download APK</strong> on your Android phone.</li>
+          <li>Open the downloaded file and allow your browser to <strong>install unknown apps</strong> if prompted.</li>
+          <li>Or install <a href="https://store.itsash.in/">Ash Store</a> once to get Workout and automatic updates.</li>
         </ol>
-      </section>
+      </div>
+      <div class="card" id="news" hidden>
+        <span class="tag">Latest Release</span>
+        <h3>What's new</h3>
+        <div class="whatsnew" id="whatsnew"></div>
+      </div>
     </div>
+  </section>
 
-    <aside>
-      <section>
-        <h3>App support</h3>
-        <div class="side-links">
-          <a id="side-github" href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>Source code</a>
-          <a id="side-issues" href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg>Report a problem</a>
-          <a id="side-releases" href="#"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>All versions</a>
-          <a href="https://itsash.in"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>Developer website</a>
-        </div>
-      </section>
-      <section id="more" hidden>
-        <h3>More by itsash.in</h3>
-        <div class="apps" id="more-apps"></div>
-      </section>
-    </aside>
-  </main>
+  <section id="more" hidden>
+    <div class="sec-head">
+      <h2>More by itsash.in</h2>
+      <a href="https://store.itsash.in/">Browse Ash Store →</a>
+    </div>
+    <div class="apps" id="more-apps"></div>
+  </section>
 
   <footer>
-    <span id="foot-name"></span> is open source on <a id="foot-github" href="#">GitHub</a>. Built by <a href="https://itsash.in">itsash.in</a>.
-    Android is a trademark of Google LLC.
+    <span><strong id="foot-name">Workout</strong> is open source on <a id="foot-github" href="https://github.com/its-ash/workout.itsash.in">GitHub</a>.</span>
+    <span>Built by <a href="https://itsash.in">itsash.in</a> · <a href="https://store.itsash.in/">Ash Store</a></span>
   </footer>
 </div>
 
 <script>
 (async () => {
   const $ = (id) => document.getElementById(id);
-  const m = await (await fetch("store.json", { cache: "no-cache" })).json();
+  const m = await fetch("store.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!m) return;
   const gh = `https://github.com/${m.repo}`;
   const icon = m.icon ? (m.icon.startsWith("http") ? m.icon : m.icon.replace(/^\.?\//, "")) : "";
+  const latestApk = `${gh}/releases/latest/download/${m.id}.apk`;
 
-  document.title = `${m.name}: ${m.tagline}`;
+  document.title = `${m.name} — ${m.tagline}`;
   document.querySelector('meta[name="description"]').content = m.tagline || "";
-  document.querySelector('link[rel="icon"]').href = icon;
-  for (const id of ["icon", "icon-sm"]) $(id).src = icon;
-  for (const id of ["name", "name-sm", "foot-name"]) $(id).textContent = m.name;
-  $("tagline").textContent = m.tagline || "";
-  for (const id of ["nav-github", "foot-github", "side-github", "about-arrow"]) $(id).href = gh;
-  for (const id of ["nav-releases", "side-releases", "news-arrow"]) $(id).href = `${gh}/releases`;
-  $("side-issues").href = `${gh}/issues`;
-  $("download").href = `${gh}/releases/latest/download/${m.id}.apk`;
-  if (m.category) {
-    $("stat-cat").textContent = m.category; $("stat-cat-li").hidden = false;
-    const c = document.createElement("span"); c.className = "chip"; c.textContent = m.category; $("chips").append(c);
+  if (icon) {
+    document.querySelector('link[rel="icon"]').href = icon;
+    $("nav-icon").src = icon;
   }
-  for (const t of ["Android", "Open source"]) {
-    const c = document.createElement("span"); c.className = "chip"; c.textContent = t; $("chips").append(c);
-  }
-  if (m.catalog) { $("store-link").hidden = true; $("step-store").hidden = true; $("more").remove(); }
-  if (m.description || m.tagline) { $("description").textContent = m.description || m.tagline; $("about").hidden = false; }
+  $("nav-name").textContent = m.name;
+  $("foot-name").textContent = m.name;
+  if (m.tagline) $("tagline").textContent = m.tagline;
+  $("nav-github").href = gh;
+  $("foot-github").href = gh;
+  $("nav-releases").href = `${gh}/releases`;
+  $("download").href = latestApk;
+  $("nav-download").href = latestApk;
 
   const api = (path) => fetch(`https://api.github.com/${path}`, { headers: { Accept: "application/vnd.github+json" } })
     .then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const size = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`);
+  const fmtSize = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`);
 
   const rel = await api(`repos/${m.repo}/releases/latest`);
   if (rel) {
     const apk = (rel.assets || []).find((a) => a.name === `${m.id}.apk`) || (rel.assets || []).find((a) => a.name.endsWith(".apk"));
     if (apk) {
       $("download").href = apk.browser_download_url;
-      $("stat-size").textContent = size(apk.size); $("stat-size-li").hidden = false;
+      $("nav-download").href = apk.browser_download_url;
+      $("stat-size").textContent = fmtSize(apk.size);
+      $("stat-size-li").hidden = false;
     }
     $("stat-version").textContent = rel.tag_name.replace(/^v/, "");
     $("updated-date").textContent = new Date(rel.published_at).toLocaleDateString(undefined, { dateStyle: "medium" });
-    $("updated").hidden = false;
+    $("updated-wrap").hidden = false;
     const notes = (rel.body || "")
       .replace(/<!--[\s\S]*?-->/g, "")
       .split("\n")
@@ -303,29 +678,27 @@
     } catch { return null; }
   }))).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
 
-  const card = (a) => {
+  for (const a of apps.slice(0, 6)) {
     const el = document.createElement("a");
     el.className = "app";
     el.href = a.homepage || `https://github.com/${a.repo}`;
     const img = document.createElement("img");
-    img.alt = ""; img.loading = "lazy";
+    img.alt = "";
+    img.loading = "lazy";
     img.src = a.icon?.startsWith("http") ? a.icon : `https://raw.githubusercontent.com/${a.repo}/${a.branch}/${a.icon}`;
     const text = document.createElement("div");
     text.style.minWidth = "0";
-    for (const [cls, t] of [["name", a.name], ["tag", a.tagline], ["cat", a.category]]) {
-      const d = document.createElement("div"); d.className = cls; d.textContent = t || ""; text.append(d);
-    }
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = a.name || "";
+    const tag = document.createElement("div");
+    tag.className = "tag-line";
+    tag.textContent = a.tagline || "";
+    text.append(name, tag);
     el.append(img, text);
-    return el;
-  };
-
-  if (m.catalog) {
-    for (const a of apps) $("apps").append(card(a));
-    $("catalog").hidden = apps.length === 0;
-  } else {
-    for (const a of apps.slice(0, 6)) $("more-apps").append(card(a));
-    $("more").hidden = apps.length === 0;
+    $("more-apps").append(el);
   }
+  $("more").hidden = apps.length === 0;
 })();
 </script>
 </body>

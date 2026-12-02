@@ -5,11 +5,8 @@ import '../platform/platform_channel.dart';
 import 'interval_timer.dart';
 import 'workout_store.dart';
 
-/// Mirrors the running session and interval timers to the outside of the app:
-/// one ongoing notification per running clock (Android ticks the clock
-/// itself, so it is right even when the app is closed), and the keep-screen-on
-/// flag. Only calls the platform when something visible changes, not every
-/// second.
+/// Mirrors the running session and conditioning timers to Android ongoing
+/// notifications and keep-screen-on. Only calls the platform when visible text changes.
 class LiveStatus {
   LiveStatus({required this.store, required this.timers, required this.platform, DateTime Function()? now})
     : _now = now ?? DateTime.now {
@@ -32,7 +29,6 @@ class LiveStatus {
   bool? _screenOn;
   int _openDialogs = 0;
 
-  /// A full-screen timer dialog is open: keep the screen on.
   void dialogOpened() {
     _openDialogs++;
     sync();
@@ -43,8 +39,6 @@ class LiveStatus {
     sync();
   }
 
-  /// Forces the notifications to be sent again (e.g. after the app comes back
-  /// from the notification permission prompt).
   void resend() {
     _sessionKey = null;
     _intervalKey = null;
@@ -71,11 +65,12 @@ class LiveStatus {
     }
     _sessionSynced = true;
     final session = store.session;
-    final lines = session.workout;
+    final exercises = session.exercises;
     final text = store.allDone
-        ? 'All ${lines.length} exercises done'
-        : '${store.current + 1}/${lines.length} · ${WorkoutLine.parse(lines[store.current]).name}';
-    final title = '${session.type.label} · ${session.title}';
+        ? 'All ${exercises.length} exercises done'
+        : '${store.current + 1}/${exercises.length} · ${exercises[store.current].name}';
+    final prefix = session.split.hasWeeklyCycle ? 'W${session.week} · ${session.dayLabel}' : session.dayLabel;
+    final title = '$prefix · ${session.title}';
     final key = '$title|$text|${start.millisecondsSinceEpoch}';
     if (key == _sessionKey) return;
     _sessionKey = key;
@@ -88,7 +83,6 @@ class LiveStatus {
   }
 
   void _syncInterval() {
-    // The running timer wins; otherwise a paused one that has started.
     final t =
         timers.where((t) => t.running).firstOrNull ?? timers.where((t) => t.elapsed > 0 && !t.finished).firstOrNull;
     if (t == null) {

@@ -8,26 +8,25 @@ import 'data/demos.dart';
 import 'platform/platform_channel.dart';
 import 'screens/home_screen.dart';
 import 'state/interval_timer.dart';
+import 'state/rest_timer.dart';
 import 'state/workout_store.dart';
 
-/// Brand accent: gold. Workout is a dark app (black background, gold accent).
-const workoutAccent = Color(0xFFD4AF37);
+/// Brand accent: electric volt chartreuse on obsidian charcoal.
+const workoutAccent = Color(0xFFCCF82A);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  // One-time move to the dark gold look: forget an older saved Light/System
-  // choice so the new dark default shows. Later choices in Settings stick.
-  if (!(prefs.getBool('dark_gold_v1') ?? false)) {
+  if (!(prefs.getBool('volt_dark_v4') ?? false)) {
     await prefs.remove(UiAppearance.key);
-    await prefs.setBool('dark_gold_v1', true);
+    await prefs.setBool('volt_dark_v4', true);
   }
   const platform = MethodChannelPlatform();
   final state = AppState(
     store: await WorkoutStore.load(),
     demos: await DemoLibrary.load(),
-    runWalk: IntervalTimer(runWalkPlan, prefs, onBeep: platform.beep),
-    intervalWalk: IntervalTimer(intervalWalkPlan, prefs, onBeep: platform.beep),
+    restTimer: RestTimer(onBeep: platform.beep),
+    cardioTimers: {for (final plan in allCardioPlans) plan.id: IntervalTimer(plan, prefs, onBeep: platform.beep)},
     platform: platform,
   );
   runApp(WorkoutApp(state: state));
@@ -43,8 +42,6 @@ class WorkoutApp extends StatelessWidget {
     return UiApp(
       title: 'Workout',
       accent: workoutAccent,
-      // Exception to the workspace's light default: Workout starts dark. The
-      // user can still pick Light or System in Settings.
       themeMode: ThemeMode.dark,
       home: HomeScreen(state: state),
     );

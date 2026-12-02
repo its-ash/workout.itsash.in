@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:theme/theme.dart';
 
-/// An animated exercise demo from `assets/gifs/`. The GIFs are drawn on
-/// white, so they always sit on a white rounded tile, in dark mode too.
+/// Animated exercise demo from `assets/gifs/`. The GIFs are drawn on white,
+/// so they sit on a white rounded tile framed by a subtle neutral hairline.
 class DemoGif extends StatelessWidget {
-  const DemoGif(this.asset, {super.key, this.size, this.radius = UiRadius.sm, this.semanticLabel});
+  const DemoGif(this.asset, {super.key, this.size, this.radius = UiRadius.md, this.semanticLabel});
 
   final String asset;
 
@@ -16,16 +16,22 @@ class DemoGif extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: ColoredBox(
+    final outlineColor = context.colors.isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.08);
+    return DecoratedBox(
+      decoration: BoxDecoration(
         color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: outlineColor),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular((radius - 1).clamp(0, radius)),
         child: Image.asset(
           asset,
           width: size,
           height: size,
           fit: BoxFit.contain,
-          // Thumbnails decode small; the GIFs are 360-ish px.
           cacheWidth: size == null ? null : (size! * dpr).round(),
           gaplessPlayback: true,
           semanticLabel: semanticLabel,

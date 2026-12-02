@@ -1,27 +1,48 @@
-// Imports exercise demos from a checkout of the web app
-// (https://github.com/its-ash/workout.itsash.in).
+// Imports exercise demos from either a local checkout of the web app
+// (https://github.com/its-ash/workout.itsash.in) or a git ref in this repo
+// (default: `origin/master`).
 //
-//   dart run tool/import_web.dart /path/to/workout.itsash.in
+//   dart run tool/import_web.dart                  # reads from origin/master
+//   dart run tool/import_web.dart /path/to/web     # reads from checkout dir
 //
-// Runs the demo matcher for every line of every session, then writes
+// Runs the demo matcher for every exercise of every session, then writes
 // `assets/data/demos.json` and copies only the GIFs that are used (matched
-// exercises and the stretching routine) into `assets/gifs/`. The full
-// dataset (1324 GIFs, 125 MB) stays out of the APK.
+// exercises and the stretching routine) into `assets/gifs/`.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:workout/core/matcher.dart';
-import 'package:workout/core/plan.dart';
 import 'package:workout/core/sessions.dart';
 import 'package:workout/core/stretches.dart';
 
-void main(List<String> args) {
-  if (args.length != 1) {
-    stderr.writeln('usage: dart run tool/import_web.dart <web repo checkout>');
-    exit(64);
+String _readTextFromGit(String ref, String path) {
+  final res = Process.runSync('git', ['show', '$ref:$path']);
+  if (res.exitCode != 0) {
+    stderr.writeln('git show $ref:$path failed: ${res.stderr}');
+    exit(1);
   }
-  final data = Directory('${args.single}/public/data');
-  final raw = (jsonDecode(File('${data.path}/exercises.json').readAsStringSync()) as List).cast<Map<String, dynamic>>();
+  return res.stdout as String;
+}
+
+List<int> _readBytesFromGit(String ref, String path) {
+  final res = Process.runSync('git', ['show', '$ref:$path'], stdoutEncoding: null);
+  if (res.exitCode != 0) {
+    stderr.writeln('git show $ref:$path failed: ${res.stderr}');
+    exit(1);
+  }
+  return res.stdout as List<int>;
+}
+
+void main(List<String> args) {
+  final sourceArg = args.isEmpty ? 'git:origin/master' : args.single;
+  final isGit = sourceArg.startsWith('git:') || !Directory(sourceArg).existsSync();
+  final gitRef = sourceArg.startsWith('git:') ? sourceArg.substring(4) : sourceArg;
+
+  final exercisesRaw = isGit
+      ? _readTextFromGit(gitRef, 'public/data/exercises.json')
+      : File('$sourceArg/public/data/exercises.json').readAsStringSync();
+
+  final raw = (jsonDecode(exercisesRaw) as List).cast<Map<String, dynamic>>();
   final db = [
     for (final r in raw)
       ExerciseRecord(
@@ -36,16 +57,16 @@ void main(List<String> args) {
   final demos = <String, String>{};
   final exercises = <String, Map<String, dynamic>>{};
   final gifs = <String>{};
-  final missing = <String>{};
+  final missing = <String>[];
 
   for (final s in workoutSessions) {
-    for (final line in s.workout) {
-      final name = WorkoutLine.parse(line).name;
-      final key = '${s.type.name}|$name';
+    for (final ex in s.exercises) {
+      if (ex.isCardio) continue;
+      final key = '${s.focus.name}|${ex.name}';
       if (demos.containsKey(key)) continue;
-      final i = findExercise(name, s.type, db);
+      final i = findExercise(ex.name, s.focus, db);
       if (i == null) {
-        if (name != runWalkName) missing.add(key);
+        missing.add(key);
         continue;
       }
       final r = raw[i];
@@ -70,9 +91,16 @@ void main(List<String> args) {
   out.createSync(recursive: true);
   var bytes = 0;
   for (final g in gifs) {
-    final src = File('${data.path}/videos/$g');
-    src.copySync('${out.path}/$g');
-    bytes += src.lengthSync();
+    final dst = File('${out.path}/$g');
+    if (isGit) {
+      final data = _readBytesFromGit(gitRef, 'public/data/videos/$g');
+      dst.writeAsBytesSync(data);
+      bytes += data.length;
+    } else {
+      final src = File('$sourceArg/public/data/videos/$g');
+      src.copySync(dst.path);
+      bytes += src.lengthSync();
+    }
   }
 
   final attribution = raw.first['attribution'];
@@ -86,7 +114,7 @@ void main(List<String> args) {
   );
 
   stdout.writeln(
-    '${demos.length} lines matched to ${exercises.length} exercises; '
+    '${demos.length} entries matched to ${exercises.length} exercises; '
     '${gifs.length} GIFs, ${(bytes / 1e6).toStringAsFixed(1)} MB',
   );
   if (missing.isNotEmpty) stdout.writeln('No demo: ${missing.join(', ')}');

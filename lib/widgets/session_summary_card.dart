@@ -1,25 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:theme/theme.dart';
 
-import '../core/plan.dart';
+import '../core/blueprint.dart';
 import '../core/sessions.dart';
+import '../theme/bento_palette.dart';
 
 /// A finished session, for the summary image and the calendar event.
 class SessionSummary {
-  const SessionSummary({required this.session, required this.begin, required this.end});
+  const SessionSummary({required this.session, required this.begin, required this.end, this.completedSets});
 
   final WorkoutSession session;
   final DateTime begin;
   final DateTime end;
+  final int? completedSets;
 
   int get seconds => end.difference(begin).inSeconds;
-  List<WorkoutLine> get lines => session.workout.map(WorkoutLine.parse).toList();
+  List<WorkoutExercise> get exercises => session.exercises;
+  int get loggedSets => completedSets ?? session.totalSets;
 
-  String get calendarTitle => 'Workout · ${session.title}';
+  String get calendarTitle {
+    final prefix = session.split.hasWeeklyCycle ? 'W${session.week} ${session.dayLabel}' : session.dayLabel;
+    return 'Workout · $prefix · ${session.title}';
+  }
 
-  String get calendarDetails => lines.map((w) => '• ${w.name} — ${w.plan}').join('\n');
+  String get calendarDetails => exercises.map((e) => '• ${e.name} — ${e.summaryPlan}').join('\n');
 
-  /// `summary_2026-11-15_1830.png`.
   String get fileName {
     String p(int n) => n.toString().padLeft(2, '0');
     return 'workout_${begin.year}-${p(begin.month)}-${p(begin.day)}_${p(begin.hour)}${p(begin.minute)}.png';
@@ -39,8 +44,7 @@ String summaryDuration(int seconds) {
   return mins >= 60 ? '${mins ~/ 60} h ${(mins % 60).toString().padLeft(2, '0')} min' : '$mins min';
 }
 
-/// The shareable card: split, title, date, time, duration and the exercise
-/// list. Fixed 360 dp wide, so the PNG is 1080 px at 3x on every phone.
+/// Shareable Obsidian Dark + Electric Volt summary card (360 dp -> 1080 px at 3x).
 class SessionSummaryCard extends StatelessWidget {
   const SessionSummaryCard({super.key, required this.summary});
 
@@ -50,71 +54,128 @@ class SessionSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = context.text;
-    final lines = summary.lines;
+    final b = BentoPalette.of(context);
+    final t = context.text;
+    final s = summary.session;
+    final exercises = summary.exercises;
+    final eyebrow = s.split.hasWeeklyCycle
+        ? 'WEEK ${s.week} · ${cycleWeekOf(s.week).shortName.toUpperCase()} · ${s.dayLabel.toUpperCase()}'
+        : '${s.split.shortLabel.toUpperCase()} · ${s.dayLabel.toUpperCase()}';
+
     return Container(
       width: width,
-      color: colors.background,
-      padding: const EdgeInsets.all(UiSpace.xl),
+      color: b.canvas,
+      padding: const EdgeInsets.all(20),
       child: UiColumn(
-        gap: UiSpace.lg,
+        gap: UiSpace.md,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          UiRow(
-            children: [
-              Icon(Icons.fitness_center_rounded, color: colors.accent, size: 20),
-              Text('WORKOUT', style: text.labelLarge?.copyWith(color: colors.accent, letterSpacing: 2)),
-              const Spacer(),
-              UiStatusPill('Done', status: UiStatus.success, icon: Icons.check_rounded),
-            ],
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: b.volt.fill, borderRadius: BorderRadius.circular(BentoRadius.card)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.fitness_center_rounded, color: b.volt.ink, size: 18),
+                    const SizedBox(width: 6),
+                    Text(
+                      'WORKOUT',
+                      style: t.labelLarge?.copyWith(color: b.volt.ink, letterSpacing: 1.6, fontWeight: FontWeight.w800),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: b.volt.badge,
+                        borderRadius: BorderRadius.circular(BentoRadius.pill),
+                      ),
+                      child: Text(
+                        'DONE',
+                        style: t.labelSmall?.copyWith(color: b.volt.fill, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  eyebrow,
+                  style: t.labelSmall?.copyWith(color: b.volt.muted, letterSpacing: 1.0, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  s.title,
+                  style: t.headlineSmall?.copyWith(color: b.volt.ink, fontWeight: FontWeight.w800),
+                ),
+                Text(summaryDate(summary.begin), style: t.bodySmall?.copyWith(color: b.volt.muted)),
+              ],
+            ),
           ),
-          UiColumn(
-            gap: UiSpace.xxs,
-            children: [
-              Text(
-                '${summary.session.type.label} day'.toUpperCase(),
-                style: text.labelSmall?.copyWith(color: colors.textMuted, letterSpacing: 1.2),
-              ),
-              Text(summary.session.title, style: text.headlineLarge),
-              Text(summaryDate(summary.begin), style: text.bodyMedium?.copyWith(color: colors.textMuted)),
-            ],
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: b.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: b.hairline),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _Stat(icon: Icons.timer_outlined, label: 'Duration', value: summaryDuration(summary.seconds)),
+                ),
+                Expanded(
+                  child: _Stat(
+                    icon: Icons.schedule_rounded,
+                    label: 'Time',
+                    value: '${_time(summary.begin)}–${_time(summary.end)}',
+                  ),
+                ),
+                Expanded(
+                  child: _Stat(
+                    icon: Icons.fitness_center_rounded,
+                    label: 'Sets',
+                    value: '${summary.loggedSets}/${s.totalSets}',
+                  ),
+                ),
+              ],
+            ),
           ),
-          UiRow(
-            gap: UiSpace.sm,
-            children: [
-              Expanded(
-                child: _Stat(label: 'Duration', value: summaryDuration(summary.seconds)),
-              ),
-              Expanded(
-                child: _Stat(label: 'Time', value: '${_time(summary.begin)}–${_time(summary.end)}'),
-              ),
-              Expanded(
-                child: _Stat(label: 'Exercises', value: '${lines.length}'),
-              ),
-            ],
-          ),
-          UiSurface(
-            padding: const EdgeInsets.symmetric(horizontal: UiSpace.md, vertical: UiSpace.sm),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: b.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: b.hairline),
+            ),
             child: UiColumn(
               gap: UiSpace.sm,
               children: [
-                for (var i = 0; i < lines.length; i++)
-                  UiRow(
+                for (var i = 0; i < exercises.length; i++)
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    gap: UiSpace.sm,
                     children: [
                       SizedBox(
-                        width: 20,
-                        child: Text('${i + 1}', style: text.labelMedium?.copyWith(color: colors.accent)),
+                        width: 28,
+                        child: Text(
+                          exercises[i].isCardio ? 'END' : (exercises[i].pair ?? '${i + 1}'.padLeft(2, '0')),
+                          style: t.labelSmall?.copyWith(
+                            color: b.volt.fill,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
                       Expanded(
-                        child: UiColumn(
-                          gap: 0,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(lines[i].name, style: text.titleSmall),
-                            Text(lines[i].plan, style: text.bodySmall),
+                            Text(
+                              exercises[i].name,
+                              style: t.titleSmall?.copyWith(color: b.ink, fontWeight: FontWeight.w700),
+                            ),
+                            Text(exercises[i].summaryPlan, style: t.bodySmall?.copyWith(color: b.inkMuted)),
                           ],
                         ),
                       ),
@@ -126,7 +187,7 @@ class SessionSummaryCard extends StatelessWidget {
           Text(
             'workout.itsash.in',
             textAlign: TextAlign.center,
-            style: text.labelSmall?.copyWith(color: colors.textSubtle),
+            style: t.labelSmall?.copyWith(color: b.inkSubtle),
           ),
         ],
       ),
@@ -135,25 +196,29 @@ class SessionSummaryCard extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+  const _Stat({required this.icon, required this.label, required this.value});
 
+  final IconData icon;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return UiSurface(
-      padding: const EdgeInsets.all(UiSpace.sm),
-      color: context.colors.accentSoft,
-      border: false,
-      radius: UiRadius.md,
-      child: UiColumn(
-        gap: UiSpace.xxs,
-        children: [
-          Text(label, style: context.text.labelSmall?.copyWith(color: context.colors.onAccentSoft)),
-          Text(value, style: context.text.titleSmall?.copyWith(color: context.colors.onAccentSoft)),
-        ],
-      ),
+    final b = BentoPalette.of(context);
+    return Column(
+      children: [
+        Icon(icon, size: 16, color: b.volt.fill),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: context.text.titleSmall?.copyWith(
+            color: b.ink,
+            fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        Text(label, style: context.text.labelSmall?.copyWith(color: b.inkMuted)),
+      ],
     );
   }
 }

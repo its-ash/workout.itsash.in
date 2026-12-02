@@ -1,5 +1,5 @@
 name: workout
-description: "Workout: Push/Pull/Legs gym planner with exercise demos, a session timer and treadmill interval timers. Works offline."
+description: "Workout: Evidence-based 4-week progressive gym planner with demos, auto cardio finishers, and rest timers. Offline."
 publish_to: 'none'
 version: 1.0.3+4
 

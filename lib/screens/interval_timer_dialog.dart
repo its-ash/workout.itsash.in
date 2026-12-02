@@ -4,12 +4,10 @@ import 'package:theme/theme.dart';
 import '../core/plan.dart';
 import '../state/interval_timer.dart';
 import '../state/live_status.dart';
+import '../theme/bento_palette.dart';
+import '../widgets/bento_widgets.dart';
 
-/// Full-screen treadmill timer, readable from arm's length while walking:
-/// a huge countdown, big speed and incline, a loud "change speed" countdown,
-/// then the next segment and the full plan. Close (X or back) any time: the
-/// timer keeps running, with its clock in the notification and a banner on
-/// the home screen that reopens it.
+/// Full-screen conditioning timer in Obsidian Dark + Electric Volt styling.
 class IntervalTimerDialog extends StatelessWidget {
   const IntervalTimerDialog({super.key, required this.timer});
 
@@ -28,14 +26,17 @@ class IntervalTimerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final b = BentoPalette.of(context);
     return ListenableBuilder(
       listenable: timer,
       builder: (context, _) {
         final plan = timer.plan;
         return UiScaffold(
+          backgroundColor: b.canvas,
           appBar: UiAppBar(
+            backgroundColor: b.canvas,
             title: plan.title,
-            subtitle: '${plan.segments.length} segments · ${plan.totalSeconds ~/ 60} min',
+            subtitle: '${plan.badge} · ${plan.totalMinutes} min',
             leading: UiIconButton(
               Icons.close_rounded,
               tooltip: 'Close (the timer keeps running)',
@@ -80,43 +81,56 @@ class _Body extends StatelessWidget {
     final seg = timer.segment;
     final next = timer.next;
     final countdown = timer.changeCountdown;
-    final c = context.colors;
+    final b = BentoPalette.of(context);
     final t = context.text;
     const tabular = [FontFeature.tabularFigures()];
+
     return UiColumn(
-      gap: UiSpace.lg,
+      gap: UiSpace.md,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        UiCard(
-          variant: UiCardVariant.filled,
-          padding: const EdgeInsets.fromLTRB(UiSpace.lg, UiSpace.xl, UiSpace.lg, UiSpace.xl),
+        BentoCard(
+          color: b.volt.fill,
+          radius: 26,
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+          glow: true,
           child: UiColumn(
             gap: UiSpace.md,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                timer.finished ? 'DONE' : seg.label.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: t.titleLarge?.copyWith(color: c.accent, letterSpacing: 1.5, fontWeight: FontWeight.w600),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(color: b.volt.badge, borderRadius: BorderRadius.circular(BentoRadius.pill)),
+                  child: Text(
+                    timer.finished ? 'COMPLETE' : seg.label.toUpperCase(),
+                    style: t.labelMedium?.copyWith(color: b.volt.fill, fontWeight: FontWeight.w800, letterSpacing: 1.1),
+                  ),
+                ),
               ),
-              // The countdown fills the width, whatever the phone.
               SizedBox(
-                height: 132,
+                height: 120,
                 child: FittedBox(
                   child: Text(
                     timer.finished ? '0:00' : shortClock(timer.remaining),
-                    style: t.displayLarge?.copyWith(fontSize: 132, height: 1, fontFeatures: tabular),
+                    style: t.displayLarge?.copyWith(
+                      fontSize: 120,
+                      height: 1,
+                      color: b.volt.ink,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: tabular,
+                    ),
                   ),
                 ),
               ),
               Row(
                 children: [
                   Expanded(
-                    child: _BigStat(label: 'SPEED', value: seg.speed),
+                    child: _BigStat(label: plan.primaryMetricLabel, value: seg.speed),
                   ),
-                  const SizedBox(width: UiSpace.md),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: _BigStat(label: 'INCLINE', value: seg.incline),
+                    child: _BigStat(label: plan.secondaryMetricLabel, value: seg.incline),
                   ),
                 ],
               ),
@@ -126,9 +140,17 @@ class _Body extends StatelessWidget {
                   if (plan.mets.isNotEmpty) '${timer.calories} kcal',
                 ].join(' · '),
                 textAlign: TextAlign.center,
-                style: t.titleLarge?.copyWith(color: c.textMuted, fontFeatures: tabular),
+                style: t.titleMedium?.copyWith(color: b.volt.muted, fontWeight: FontWeight.w700, fontFeatures: tabular),
               ),
-              UiProgressBar(timer.segmentProgress),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(BentoRadius.pill),
+                child: LinearProgressIndicator(
+                  value: timer.segmentProgress,
+                  minHeight: 7,
+                  backgroundColor: b.volt.ink.withValues(alpha: 0.16),
+                  color: b.volt.ink,
+                ),
+              ),
             ],
           ),
         ),
@@ -138,22 +160,35 @@ class _Body extends StatelessWidget {
               ? _ChangeAlert(
                   key: const ValueKey('change'),
                   seconds: countdown,
-                  speed: next.speed,
-                  incline: next.incline,
+                  nextLabel: next.label,
+                  primary: next.speed,
+                  secondary: next.incline,
                 )
               : next != null
-              ? UiCard(
+              ? BentoCard(
                   key: const ValueKey('next'),
-                  child: UiRow(
-                    gap: UiSpace.md,
+                  color: b.card,
+                  radius: 20,
+                  padding: const EdgeInsets.all(14),
+                  borderColor: b.hairline,
+                  child: Row(
                     children: [
-                      Icon(Icons.skip_next_rounded, size: 32, color: c.textMuted),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: b.volt.fill, shape: BoxShape.circle),
+                        child: Icon(Icons.skip_next_rounded, size: 22, color: b.volt.ink),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: UiColumn(
-                          gap: UiSpace.xxs,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Next: ${next.label}', style: t.titleLarge),
-                            Text('${next.speed} · ${next.incline}', style: t.headlineSmall),
+                            Text(
+                              'Up next: ${next.label}',
+                              style: t.titleSmall?.copyWith(color: b.ink, fontWeight: FontWeight.w700),
+                            ),
+                            Text('${next.speed} · ${next.incline}', style: t.bodySmall?.copyWith(color: b.inkMuted)),
                           ],
                         ),
                       ),
@@ -163,7 +198,7 @@ class _Body extends StatelessWidget {
               : const SizedBox.shrink(key: ValueKey('none')),
         ),
         UiListGroup(
-          header: 'Plan',
+          header: 'Protocol segments',
           children: [
             for (var i = 0; i < plan.segments.length; i++)
               UiListTile(
@@ -179,7 +214,6 @@ class _Body extends StatelessWidget {
   }
 }
 
-/// Speed or incline in a size you can read while walking.
 class _BigStat extends StatelessWidget {
   const _BigStat({required this.label, required this.value});
 
@@ -188,22 +222,31 @@ class _BigStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final b = BentoPalette.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: UiSpace.md, vertical: UiSpace.lg),
-      decoration: BoxDecoration(color: c.background, borderRadius: UiRadius.all(UiRadius.lg)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(color: b.volt.ink, borderRadius: BorderRadius.circular(18)),
       child: Column(
         children: [
-          Text(label, style: context.text.titleMedium?.copyWith(color: c.textMuted, letterSpacing: 1.2)),
-          const SizedBox(height: UiSpace.xs),
+          Text(
+            label,
+            style: context.text.labelSmall?.copyWith(
+              color: b.volt.fill,
+              letterSpacing: 1.1,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
           SizedBox(
-            height: 56,
+            height: 40,
             child: FittedBox(
               child: Text(
                 value,
-                style: context.text.displayMedium?.copyWith(
-                  fontSize: 56,
+                style: context.text.displaySmall?.copyWith(
+                  fontSize: 40,
                   height: 1,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -215,31 +258,57 @@ class _BigStat extends StatelessWidget {
   }
 }
 
-/// Loud warning in the last seconds before a speed change.
 class _ChangeAlert extends StatelessWidget {
-  const _ChangeAlert({super.key, required this.seconds, required this.speed, required this.incline});
+  const _ChangeAlert({
+    super.key,
+    required this.seconds,
+    required this.nextLabel,
+    required this.primary,
+    required this.secondary,
+  });
 
   final int seconds;
-  final String speed;
-  final String incline;
+  final String nextLabel;
+  final String primary;
+  final String secondary;
 
   @override
   Widget build(BuildContext context) {
-    final tone = context.colors.tone(UiStatus.warning);
+    final b = BentoPalette.of(context);
     final t = context.text;
-    return Container(
-      padding: const EdgeInsets.all(UiSpace.lg),
-      decoration: BoxDecoration(color: tone.color, borderRadius: UiRadius.all(UiRadius.lg)),
+    return BentoCard(
+      color: b.volt.fill,
+      radius: 22,
+      padding: const EdgeInsets.all(18),
+      glow: true,
       child: Row(
         children: [
-          Text('$seconds', style: t.displayLarge?.copyWith(fontSize: 72, height: 1, color: tone.onColor)),
-          const SizedBox(width: UiSpace.lg),
+          Text(
+            '$seconds',
+            style: t.displayLarge?.copyWith(
+              fontSize: 64,
+              height: 1,
+              color: b.volt.ink,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('CHANGE SPEED', style: t.titleMedium?.copyWith(color: tone.onColor, letterSpacing: 1.2)),
-                Text('$speed · $incline', maxLines: 2, style: t.headlineMedium?.copyWith(color: tone.onColor)),
+                Text(
+                  'CHANGE · ${nextLabel.toUpperCase()}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.labelLarge?.copyWith(color: b.volt.muted, letterSpacing: 1.0, fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  '$primary · $secondary',
+                  maxLines: 2,
+                  style: t.headlineSmall?.copyWith(color: b.volt.ink, fontWeight: FontWeight.w800),
+                ),
               ],
             ),
           ),

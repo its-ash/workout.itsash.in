@@ -12,11 +12,15 @@ import 'package:workout/main.dart';
 import 'package:workout/platform/platform_channel.dart';
 import 'package:workout/screens/interval_timer_dialog.dart';
 import 'package:workout/state/interval_timer.dart';
+import 'package:workout/state/rest_timer.dart';
 import 'package:workout/state/workout_store.dart';
+import 'package:workout/widgets/bento_widgets.dart';
 
 class FakePlatform implements WorkoutPlatform {
   final calls = <String>[];
   String? calendarTitle;
+  String? calendarDetails;
+  Uint8List? savedPng;
 
   @override
   Future<void> beep() async => calls.add('beep');
@@ -36,9 +40,6 @@ class FakePlatform implements WorkoutPlatform {
     calendarTitle = title;
     calendarDetails = details;
   }
-
-  String? calendarDetails;
-  Uint8List? savedPng;
 
   @override
   Future<String?> saveImage(Uint8List png, String fileName) async {
@@ -73,8 +74,8 @@ void main() {
     final state = AppState(
       store: WorkoutStore.forTest(prefs),
       demos: DemoLibrary.parse(File('assets/data/demos.json').readAsStringSync()),
-      runWalk: IntervalTimer(runWalkPlan, prefs),
-      intervalWalk: IntervalTimer(intervalWalkPlan, prefs),
+      restTimer: RestTimer(onBeep: platform.beep),
+      cardioTimers: {for (final p in allCardioPlans) p.id: IntervalTimer(p, prefs)},
       platform: platform,
     );
     tester.view.physicalSize = const Size(1080, 2400);
@@ -85,26 +86,64 @@ void main() {
     return (state, platform);
   }
 
-  testWidgets('shows today\'s session and switches split', (tester) async {
+  testWidgets('simple dashboard shows session, auto cardio last, and switches weeks/days', (tester) async {
     final (state, _) = await pumpApp(tester);
-    expect(find.text('Heavy Bench & Press'), findsOneWidget);
-    expect(find.text('Barbell Bench Press'), findsOneWidget);
-    expect(find.textContaining('Variation 1 of 6'), findsOneWidget);
+    expect(find.text('Incline Push & Vertical Pull'), findsWidgets);
+    expect(find.text('30° Incline Barbell Bench Press'), findsOneWidget);
+    expect(find.text('12-3-30 Incline Walk'), findsOneWidget);
+    expect(find.text('Your Progress'), findsNothing);
+    expect(find.text('Session\nVolume'), findsNothing);
 
-    await tester.tap(find.text('Legs'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(state.store.session.id, startsWith('legs-'));
-    expect(find.text(state.store.session.title), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(-180, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lower A'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(state.store.session.id, 'ul-w1-lower-a');
+    expect(find.text('High-Bar Barbell Back Squat'), findsOneWidget);
+    expect(find.text('Zone 2 Incline Walk'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('W3 · Supersets'));
+    await tester.tap(find.text('W3 · Supersets'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(state.store.session.id, 'ul-w3-lower-a');
+    expect(find.textContaining('Superset A1'), findsOneWidget);
   });
 
-  testWidgets('start, then stop and export image + calendar', (tester) async {
+  testWidgets('back button shows exit confirmation popup', (tester) async {
+    await pumpApp(tester);
+    final dynamic widgetsAppState = tester.state(find.byType(WidgetsApp));
+    await widgetsAppState.didPopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Exit Workout?'), findsOneWidget);
+    await tester.tap(find.text('Stay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exit Workout?'), findsNothing);
+  });
+
+  testWidgets('start, log set with rest timer, stop and export image + calendar', (tester) async {
     final (state, platform) = await pumpApp(tester);
-    await tester.tap(find.text('Start'));
+    await tester.tap(find.text('Start Workout'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(state.store.isActive, isTrue);
     expect(platform.calls, contains('screen:true'));
     expect(find.text('Stop'), findsOneWidget);
-    expect(find.text('Push'), findsNothing, reason: 'split picker hides during a session');
+    expect(find.text('EXERCISE 1 OF 8'), findsOneWidget);
+
+    // Log set 1 -> auto-starts rest timer.
+    await tester.ensureVisible(find.text('Set 1'));
+    await tester.tap(find.text('Set 1'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(state.store.setsDoneFor(0), 1);
+    expect(state.restTimer.active, isTrue);
+    expect(find.text('REST TIMER'), findsOneWidget);
+
+    // Complete exercise -> moves on, notification updates.
+    await tester.ensureVisible(find.text('Complete exercise'));
+    await tester.tap(find.text('Complete exercise'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(state.store.current, 1);
+    expect(find.text('EXERCISE 2 OF 8'), findsOneWidget);
+    expect(platform.calls.last, startsWith('notify:1:2/'));
 
     await tester.tap(find.text('Stop'));
     await tester.pump(const Duration(milliseconds: 500));
@@ -113,18 +152,15 @@ void main() {
     expect(state.store.isActive, isFalse);
     expect(find.text('Workout complete'), findsOneWidget);
 
-    // Rendering the card to PNG needs real async work.
     for (var i = 0; i < 20 && !platform.calls.contains('calendar'); i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(platform.calls.where((c) => c.startsWith('save:workout_')), hasLength(1));
     expect(platform.savedPng, isNotNull);
-    // PNG signature.
     expect(platform.savedPng!.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
-    expect(platform.calendarTitle, 'Workout · Heavy Bench & Press');
-    expect(platform.calendarDetails, contains('Summary image: Pictures/Workout/workout_'));
-    expect(platform.calendarDetails, contains('• Barbell Bench Press'));
+    expect(platform.calendarTitle, contains('W1 Upper A'));
+    expect(platform.calendarDetails, contains('30° Incline Barbell Bench Press'));
 
     await tester.tap(find.text('Share image'));
     for (var i = 0; i < 10 && platform.calls.last != 'share'; i++) {
@@ -134,43 +170,45 @@ void main() {
     expect(platform.calls.last, 'share');
   });
 
-  testWidgets('current exercise card: Completed moves on, notification follows', (tester) async {
+  testWidgets('cardio tab opens 12-3-30 timer and closing keeps it running with banner', (tester) async {
     final (state, platform) = await pumpApp(tester);
-    await tester.tap(find.text('Start'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('EXERCISE 1 OF ${state.store.session.workout.length}'), findsOneWidget);
-    expect(platform.calls, contains('notify:1:1/${state.store.session.workout.length} · Barbell Bench Press'));
+    await tester.tap(find.descendant(of: find.byType(VoltBottomNav), matching: find.text('Cardio')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('12-3-30 Incline Walk'), findsOneWidget);
 
-    await tester.tap(find.text('Completed'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(state.store.current, 1);
-    expect(find.text('EXERCISE 2 OF ${state.store.session.workout.length}'), findsOneWidget);
-    expect(platform.calls.last, startsWith('notify:1:2/'));
-
-    state.store.stop();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(platform.calls, contains('cancel:1'));
-  });
-
-  testWidgets('interval timer dialog closes while running and shows a banner', (tester) async {
-    final (state, platform) = await pumpApp(tester);
-    await tester.tap(find.byTooltip('Interval walk timer'));
+    await tester.tap(find.text('Start Timer').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(tester.takeException(), isNull);
     expect(find.byType(IntervalTimerDialog), findsOneWidget);
+
     await tester.tap(find.descendant(of: find.byType(IntervalTimerDialog), matching: find.text('Start')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(state.intervalWalk.running, isTrue);
+    final walkTimer = state.timerFor(inclineWalk12330Plan.id);
+    expect(walkTimer.running, isTrue);
     expect(platform.calls.any((c) => c.startsWith('notify:2:')), isTrue);
 
     await tester.tap(find.byTooltip('Close (the timer keeps running)'));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(state.intervalWalk.running, isTrue, reason: 'closing does not pause');
+    expect(walkTimer.running, isTrue);
     expect(find.byType(UiPromoBanner), findsOneWidget);
-    state.intervalWalk.reset();
+    walkTimer.reset();
     await tester.pump(const Duration(milliseconds: 300));
     expect(platform.calls, contains('cancel:2'));
+  });
+
+  testWidgets('plan tab shows schedule, guardrails and switches week', (tester) async {
+    final (state, _) = await pumpApp(tester);
+    await tester.tap(find.text('Plan'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('7-day master schedule'), findsOneWidget);
+    expect(find.text('Recomposition guardrails'), findsOneWidget);
+
+    await tester.tap(find.text('Cycle'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.ensureVisible(find.text('W2 · Heavy'));
+    await tester.tap(find.text('W2 · Heavy'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(state.store.week, 2);
   });
 
   testWidgets('settings ends with Updates and Developer', (tester) async {

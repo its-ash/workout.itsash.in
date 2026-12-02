@@ -36,17 +36,17 @@ class Demo {
   );
 }
 
-/// Workout line -> demo, built by `tool/import_web.dart`.
+/// Workout exercise -> demo, built by `tool/import_web.dart`.
 class DemoLibrary {
   const DemoLibrary({required this.demos, required this.attribution});
 
   const DemoLibrary.empty() : demos = const {}, attribution = '';
 
-  /// Keyed `<split>|<exercise name>`.
+  /// Keyed `<focus>|<exercise name>` (with fallback to exact exercise name).
   final Map<String, Demo> demos;
   final String attribution;
 
-  Demo? find(SessionType type, String name) => demos['${type.name}|$name'];
+  Demo? find(FocusArea focus, String name) => demos['${focus.name}|$name'] ?? demos[name];
 
   static Future<DemoLibrary> load([AssetBundle? bundle]) async {
     final raw = await (bundle ?? rootBundle).loadString('assets/data/demos.json');

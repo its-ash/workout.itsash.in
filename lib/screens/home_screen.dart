@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:theme/theme.dart';
 
 import '../app_state.dart';
+import '../core/blueprint.dart';
 import '../core/plan.dart';
 import '../core/sessions.dart';
 import '../state/interval_timer.dart';
 import '../state/live_status.dart';
+import '../theme/bento_palette.dart';
+import '../widgets/active_workout_view.dart';
+import '../widgets/bento_widgets.dart';
+import '../widgets/blueprint_tab.dart';
+import '../widgets/cardio_tab.dart';
 import '../widgets/demo_gif.dart';
 import '../widgets/session_summary_card.dart';
 import 'exercise_sheet.dart';
@@ -14,11 +21,8 @@ import 'session_complete_sheet.dart';
 import 'settings_screen.dart';
 import 'stretching_sheet.dart';
 
-/// Today's session: split picker, the chosen variation and its exercises.
-/// The bottom bar starts and stops the session clock. While a session runs,
-/// the current exercise is shown big on top with a Completed button that
-/// moves to the next one. A running interval timer shows as a banner that
-/// reopens its full-screen dialog.
+/// Obsidian dark + Electric Volt workout hub with exit confirmation popup,
+/// peekable horizontal workout plan carousel, and clean exercise rows.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.state});
 
@@ -31,12 +35,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   AppState get _s => widget.state;
   late final LiveStatus _live;
+  int _tab = 0;
+  bool _exitDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _live = LiveStatus(store: _s.store, timers: [_s.runWalk, _s.intervalWalk], platform: _s.platform);
+    _live = LiveStatus(store: _s.store, timers: _s.allTimers, platform: _s.platform);
   }
 
   @override
@@ -49,21 +55,75 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _s.runWalk.sync();
-      _s.intervalWalk.sync();
-      // Also covers coming back from the notification permission prompt.
+      _s.restTimer.sync();
+      for (final t in _s.allTimers) {
+        t.sync();
+      }
       _live.resend();
     }
   }
 
   void _openTimer(IntervalTimer timer) => IntervalTimerDialog.show(context, timer, _live);
 
+  void _openCardioForExercise(WorkoutExercise exercise) {
+    final id = exercise.cardioPlanId;
+    if (id == null) return;
+    _openTimer(_s.timerFor(id));
+  }
+
+  Future<void> _confirmExit() async {
+    if (_exitDialogOpen || !mounted) return;
+    _exitDialogOpen = true;
+    try {
+      final running = _s.store.isActive || (_s.activeCardioTimer?.running ?? false);
+      final exit = await UiDialog.show<bool>(
+        context,
+        title: 'Exit Workout?',
+        message: running
+            ? 'Your active timer will keep counting in the background.'
+            : 'Are you sure you want to close the app?',
+        icon: Icons.exit_to_app_rounded,
+        actions: const [UiDialogAction('Stay', value: false), UiDialogAction('Exit', value: true, destructive: true)],
+      );
+      if (exit == true) {
+        await SystemNavigator.pop();
+      }
+    } finally {
+      _exitDialogOpen = false;
+    }
+  }
+
+  Future<void> _openSplitPicker() async {
+    if (_s.store.isActive) return;
+    final picked = await UiSheet.show<SplitKind>(
+      context,
+      title: 'Choose training split',
+      subtitle: '10–15 fractional sets per muscle group weekly.',
+      child: UiChoiceCards<SplitKind>(
+        value: _s.store.split,
+        options: [
+          for (final s in SplitKind.values)
+            UiChoice(
+              s,
+              s.label,
+              description: s.subtitle,
+              trailing: '${s.liftingDays}d/wk',
+              icon: s == SplitKind.upperLower4 ? Icons.star_rounded : Icons.calendar_view_week_rounded,
+            ),
+        ],
+        onChanged: (v) => Navigator.of(context).pop(v),
+      ),
+    );
+    if (picked != null) _s.store.selectSplit(picked);
+  }
+
   Future<void> _stop() async {
     final store = _s.store;
     final choice = await UiDialog.show<String>(
       context,
-      title: 'Stop workout session?',
-      message: 'Session duration: ${clockLabel(store.elapsed)}',
+      title: 'Finish workout session?',
+      message:
+          'Elapsed: ${clockLabel(store.elapsed)} · ${store.totalCompletedSets}/${store.session.totalSets} sets logged',
       icon: Icons.stop_circle_outlined,
       actions: const [
         UiDialogAction('Cancel', value: 'cancel'),
@@ -72,364 +132,553 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ],
     );
     if (choice == null || choice == 'cancel') return;
+    _s.restTimer.skip();
     final session = store.session;
     final times = store.stop();
     if (choice != 'export' || times == null || !mounted) return;
     await SessionCompleteSheet.show(
       context,
-      SessionSummary(session: session, begin: times.begin, end: times.end),
+      SessionSummary(session: session, begin: times.begin, end: times.end, completedSets: times.completedSets),
       _s.platform,
     );
   }
 
-  void _openDemo(WorkoutLine line) {
-    final demo = _s.demos.find(_s.store.type, line.name);
+  void _openDemo(WorkoutExercise exercise) {
+    if (exercise.isCardio) {
+      _openCardioForExercise(exercise);
+      return;
+    }
+    final demo = _s.demos.find(_s.store.session.focus, exercise.name);
     if (demo == null) return;
-    ExerciseSheet.show(context, line: line, demo: demo, attribution: _s.demos.attribution);
+    ExerciseSheet.show(context, exercise: exercise, demo: demo, attribution: _s.demos.attribution);
   }
 
   @override
   Widget build(BuildContext context) {
     final store = _s.store;
-    return ListenableBuilder(
-      listenable: Listenable.merge([store, _s.runWalk, _s.intervalWalk]),
-      builder: (context, _) {
-        final session = store.session;
-        final active = store.isActive;
-        final lines = session.workout.map(WorkoutLine.parse).toList();
-        final timer =
-            [_s.runWalk, _s.intervalWalk].where((t) => t.running).firstOrNull ??
-            [_s.runWalk, _s.intervalWalk].where((t) => t.elapsed > 0 && !t.finished).firstOrNull;
-        return UiScaffold(
-          appBar: UiAppBar(
-            title: 'Workout',
-            actions: [
-              UiIconButton(
-                Icons.self_improvement_rounded,
-                tooltip: 'Stretching routine',
-                onPressed: () => StretchingSheet.show(context),
-              ),
-              UiIconButton(
-                Icons.directions_walk_rounded,
-                tooltip: 'Interval walk timer',
-                onPressed: () => _openTimer(_s.intervalWalk),
-              ),
-              UiIconButton(
-                Icons.settings_rounded,
-                tooltip: 'Settings',
-                onPressed: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(demos: _s.demos))),
-              ),
-            ],
-          ),
-          scrollable: true,
-          maxWidth: 720,
-          bottomBar: UiBottomBar(
-            children: [
-              if (!active)
-                UiButton('Start', icon: Icons.play_arrow_rounded, size: UiSize.lg, onPressed: store.start)
-              else ...[
-                UiButton(
-                  clockLabel(store.elapsed),
-                  icon: Icons.timer_outlined,
-                  size: UiSize.lg,
-                  variant: UiButtonVariant.soft,
-                  onPressed: () {},
-                ),
-                UiButton(
-                  'Stop',
-                  icon: Icons.stop_rounded,
-                  size: UiSize.lg,
-                  variant: UiButtonVariant.danger,
-                  onPressed: _stop,
-                ),
-              ],
-            ],
-          ),
-          body: UiColumn(
-            gap: UiSpace.lg,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (timer != null)
-                UiPromoBanner(
-                  title: '${timer.plan.title} · ${shortClock(timer.remaining)}',
-                  subtitle: timer.running
-                      ? '${timer.segment.speed} · ${timer.segment.incline}'
-                      : 'Paused · tap to open',
-                  icon: timer.running ? Icons.directions_walk_rounded : Icons.pause_rounded,
-                  onTap: () => _openTimer(timer),
-                ),
-              if (!active)
-                UiSegmentedControl<SessionType>(
-                  [for (final t in SessionType.values) UiSegment(t, label: t.label)],
-                  value: store.type,
-                  expand: true,
-                  onChanged: store.selectType,
-                ),
-              if (active)
-                _CurrentExercise(
-                  lines: lines,
-                  index: store.current,
-                  gif: store.allDone ? null : _s.demos.find(store.type, lines[store.current].name)?.gif,
-                  onComplete: store.completeCurrent,
-                  onPrevious: store.current > 0 ? store.previous : null,
-                  onOpenTimer: () => _openTimer(_s.runWalk),
-                  onOpenDemo: store.allDone ? null : () => _openDemo(lines[store.current]),
-                  onFinish: _stop,
-                )
-              else
-                _SessionCard(session: session, active: active, store: _s),
-              UiSection(
-                title: active
-                    ? '${session.title} · ${store.current.clamp(0, lines.length)}/${lines.length} done'
-                    : 'Exercises',
-                child: UiColumn(
-                  gap: UiSpace.sm,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < lines.length; i++)
-                      _ExerciseRow(
-                        line: lines[i],
-                        thumb: _s.demos.find(store.type, lines[i].name)?.gif,
-                        state: !active
-                            ? _RowState.idle
-                            : i < store.current
-                            ? _RowState.done
-                            : i == store.current
-                            ? _RowState.current
-                            : _RowState.upcoming,
-                        onTap: lines[i].isRunWalk ? () => _openTimer(_s.runWalk) : () => _openDemo(lines[i]),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmExit();
       },
+      child: ListenableBuilder(
+        listenable: Listenable.merge([store, _s.restTimer, ..._s.allTimers]),
+        builder: (context, _) {
+          final b = BentoPalette.of(context);
+          final session = store.session;
+          final active = store.isActive;
+          final cardioTimer = _s.activeCardioTimer;
+          final tabIndex = active ? 0 : _tab;
+
+          final headerTitle = switch (tabIndex) {
+            1 => 'Cardio',
+            2 => 'Plan',
+            _ => 'Workout',
+          };
+          final headerSubtitle = switch (tabIndex) {
+            1 => 'Low-impact conditioning & mobility',
+            2 => '${store.split.label} · Blueprint',
+            _ =>
+              store.split.hasWeeklyCycle
+                  ? '${store.split.shortLabel} · W${store.week} ${cycleWeekOf(store.week).shortName}'
+                  : store.split.label,
+          };
+
+          return Scaffold(
+            backgroundColor: b.canvas,
+            bottomNavigationBar: active
+                ? UiBottomBar(
+                    children: [
+                      UiButton(
+                        clockLabel(store.elapsed),
+                        icon: Icons.timer_outlined,
+                        size: UiSize.lg,
+                        variant: UiButtonVariant.soft,
+                        onPressed: () {},
+                      ),
+                      UiButton(
+                        'Stop',
+                        icon: Icons.stop_rounded,
+                        size: UiSize.lg,
+                        variant: UiButtonVariant.danger,
+                        onPressed: _stop,
+                      ),
+                    ],
+                  )
+                : VoltBottomNav(
+                    index: _tab,
+                    cardioActive: cardioTimer?.running ?? false,
+                    onChanged: (i) => setState(() => _tab = i),
+                  ),
+            body: SafeArea(
+              bottom: false,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                    child: UiColumn(
+                      gap: UiSpace.lg,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _VoltHeader(
+                          title: headerTitle,
+                          subtitle: headerSubtitle,
+                          active: active,
+                          onOpenSplitPicker: _openSplitPicker,
+                          onOpenSettings: () => Navigator.of(
+                            context,
+                          ).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(demos: _s.demos))),
+                        ),
+                        if (cardioTimer != null)
+                          UiPromoBanner(
+                            title: '${cardioTimer.plan.title} · ${shortClock(cardioTimer.remaining)}',
+                            subtitle: cardioTimer.running
+                                ? '${cardioTimer.segment.speed} · ${cardioTimer.segment.incline}'
+                                : 'Paused · tap to resume',
+                            icon: cardioTimer.running ? Icons.directions_run_rounded : Icons.pause_rounded,
+                            onTap: () => _openTimer(cardioTimer),
+                          ),
+                        if (active)
+                          ActiveWorkoutView(
+                            store: store,
+                            restTimer: _s.restTimer,
+                            demos: _s.demos,
+                            onOpenDemo: _openDemo,
+                            onOpenCardio: _openCardioForExercise,
+                            onFinish: _stop,
+                          )
+                        else if (tabIndex == 1)
+                          CardioTab(
+                            state: _s,
+                            onOpenTimer: _openTimer,
+                            onOpenStretches: () => StretchingSheet.show(context),
+                          )
+                        else if (tabIndex == 2)
+                          BlueprintTab(
+                            state: _s,
+                            onSelectDayCode: (dayCode) {
+                              store.selectDayCode(dayCode);
+                              setState(() => _tab = 0);
+                            },
+                            onSelectWeek: (w) {
+                              store.selectWeek(w);
+                              setState(() => _tab = 0);
+                            },
+                            onOpenCardio: _openTimer,
+                            onOpenSplitPicker: _openSplitPicker,
+                          )
+                        else
+                          _VoltHomeBody(state: _s, session: session, onStart: store.start, onOpenDemo: _openDemo),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
-class _SessionCard extends StatelessWidget {
-  const _SessionCard({required this.session, required this.active, required this.store});
+class _VoltHeader extends StatelessWidget {
+  const _VoltHeader({
+    required this.title,
+    required this.subtitle,
+    required this.active,
+    required this.onOpenSplitPicker,
+    required this.onOpenSettings,
+  });
 
-  final WorkoutSession session;
+  final String title;
+  final String subtitle;
   final bool active;
-  final AppState store;
+  final VoidCallback onOpenSplitPicker;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
-    final s = store.store;
-    return UiCard(
-      child: UiColumn(
-        gap: UiSpace.xs,
-        children: [
-          Text(
-            active ? 'IN PROGRESS · ${session.type.label.toUpperCase()}' : "TODAY'S SESSION",
-            style: context.text.labelSmall?.copyWith(color: context.colors.accent, letterSpacing: 1.2),
+    final b = BentoPalette.of(context);
+    final t = context.text;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.headlineMedium?.copyWith(color: b.ink, fontWeight: FontWeight.w800, height: 1.1),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.bodySmall?.copyWith(color: b.inkMuted),
+              ),
+            ],
           ),
-          Text(session.title, style: context.text.headlineMedium),
-          Text(sessionMeta(session), style: context.text.bodySmall),
-          if (!active) ...[
-            const UiGap(UiSpace.sm),
-            UiRow(
-              children: [
-                UiIconButton(
-                  Icons.shuffle_rounded,
-                  tooltip: 'Shuffle variation',
-                  variant: UiButtonVariant.outline,
-                  onPressed: s.shuffle,
+        ),
+        if (!active) ...[
+          const SizedBox(width: 8),
+          BentoCircleButton(
+            Icons.tune_rounded,
+            tooltip: 'Switch split',
+            size: 40,
+            iconSize: 20,
+            fill: b.volt.fill,
+            iconColor: b.volt.ink,
+            bordered: false,
+            onPressed: onOpenSplitPicker,
+          ),
+        ],
+        const SizedBox(width: 8),
+        BentoCircleButton(
+          Icons.settings_outlined,
+          tooltip: 'Settings',
+          size: 40,
+          iconSize: 20,
+          onPressed: onOpenSettings,
+        ),
+      ],
+    );
+  }
+}
+
+/// Simple, low-data Train screen: compact week pills, iconic horizontal Volt +
+/// dark peeking Workout Plan carousel, and clean dark Exercise rows.
+class _VoltHomeBody extends StatelessWidget {
+  const _VoltHomeBody({required this.state, required this.session, required this.onStart, required this.onOpenDemo});
+
+  final AppState state;
+  final WorkoutSession session;
+  final VoidCallback onStart;
+  final ValueChanged<WorkoutExercise> onOpenDemo;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = state.store;
+    final b = BentoPalette.of(context);
+    final t = context.text;
+    final weekDays = store.currentWeekSessions;
+
+    return UiColumn(
+      gap: UiSpace.lg,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (store.split.hasWeeklyCycle)
+          UiChipGroup(
+            scrollable: true,
+            spacing: 8,
+            children: [
+              for (final w in cycleWeeks)
+                _VoltWeekPill(
+                  label: '${w.code} · ${w.shortName}',
+                  selected: store.week == w.number,
+                  onTap: () => store.selectWeek(w.number),
                 ),
+            ],
+          ),
+
+        // Iconic horizontal Volt + peeking dark Workout Plan carousel (Screen 2)
+        SizedBox(
+          height: 232,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: weekDays.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (context, i) {
+              final day = weekDays[i];
+              final selected = day.id == session.id;
+              return SizedBox(
+                width: 248,
+                child: _WorkoutCarouselCard(
+                  session: day,
+                  selected: selected,
+                  completed: store.isSessionCompleted(day.id),
+                  onSelect: () => store.selectSession(day.id),
+                  onStart: () {
+                    if (!selected) store.selectSession(day.id);
+                    onStart();
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+
+        // Clean dark Exercise rows with signature Volt circular badges (Screen 3)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
                 Expanded(
-                  child: UiButton(
-                    'Next variation',
-                    trailingIcon: Icons.arrow_forward_rounded,
-                    variant: UiButtonVariant.secondary,
-                    expand: true,
-                    onPressed: s.nextVariation,
+                  child: Text(
+                    'Exercises',
+                    style: t.titleMedium?.copyWith(color: b.ink, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                Text(
+                  '${session.dayLabel} · ${session.exercises.length} moves',
+                  style: t.labelMedium?.copyWith(
+                    color: context.colors.isDark ? b.volt.fill : b.inkMuted,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            UiColumn(
+              gap: 10,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < session.exercises.length; i++)
+                  _VoltExerciseRow(
+                    index: i,
+                    exercise: session.exercises[i],
+                    thumb: session.exercises[i].isCardio
+                        ? null
+                        : state.demos.find(session.focus, session.exercises[i].name)?.gif,
+                    onTap: () => onOpenDemo(session.exercises[i]),
+                  ),
+              ],
+            ),
           ],
-        ],
+        ),
+      ],
+    );
+  }
+}
+
+class _VoltWeekPill extends StatelessWidget {
+  const _VoltWeekPill({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = BentoPalette.of(context);
+    return Material(
+      color: selected ? b.volt.fill : b.card,
+      shape: StadiumBorder(side: BorderSide(color: selected ? Colors.transparent : b.hairline)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(
+            label,
+            style: context.text.labelMedium?.copyWith(
+              color: selected ? b.volt.ink : b.inkMuted,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// The exercise being done, big enough to read from the bench: a large demo,
-/// the name and plan, and a Completed button that moves to the next one.
-class _CurrentExercise extends StatelessWidget {
-  const _CurrentExercise({
-    required this.lines,
-    required this.index,
-    required this.gif,
-    required this.onComplete,
-    required this.onPrevious,
-    required this.onOpenTimer,
-    required this.onOpenDemo,
-    required this.onFinish,
+/// Active Electric Volt hero card (`Upper A` + `Start Workout ->`) or peeking
+/// matte dark sibling card directly mirroring Screen 2 of the reference.
+class _WorkoutCarouselCard extends StatelessWidget {
+  const _WorkoutCarouselCard({
+    required this.session,
+    required this.selected,
+    required this.completed,
+    required this.onSelect,
+    required this.onStart,
   });
 
-  final List<WorkoutLine> lines;
-  final int index;
-  final String? gif;
-  final VoidCallback onComplete;
-  final VoidCallback? onPrevious;
-  final VoidCallback onOpenTimer;
-  final VoidCallback? onOpenDemo;
-  final VoidCallback onFinish;
+  final WorkoutSession session;
+  final bool selected;
+  final bool completed;
+  final VoidCallback onSelect;
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final b = BentoPalette.of(context);
     final t = context.text;
-    if (index >= lines.length) {
-      return UiCard(
-        padding: const EdgeInsets.all(UiSpace.xl),
-        child: UiColumn(
-          gap: UiSpace.md,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Icon(Icons.emoji_events_rounded, size: 64, color: c.accent),
-            Text('All exercises done', style: t.headlineMedium, textAlign: TextAlign.center),
-            Text('Great work. Stop the session to save it.', style: t.bodyLarge, textAlign: TextAlign.center),
-            UiButtonBar(expand: true, [
-              UiButton('Back', variant: UiButtonVariant.outline, size: UiSize.lg, onPressed: onPrevious),
-              UiButton('Finish', icon: Icons.stop_rounded, size: UiSize.lg, onPressed: onFinish),
-            ]),
-          ],
-        ),
-      );
-    }
-    final line = lines[index];
-    final isLast = index == lines.length - 1;
-    return UiCard(
-      padding: const EdgeInsets.all(UiSpace.lg),
-      child: UiColumn(
-        gap: UiSpace.md,
+    final fg = selected ? b.volt.ink : b.ink;
+    final muted = selected ? b.volt.muted : b.inkMuted;
+
+    return BentoCard(
+      color: selected ? b.volt.fill : b.card,
+      radius: 26,
+      padding: const EdgeInsets.all(18),
+      borderColor: selected ? null : b.hairline,
+      glow: selected,
+      onTap: selected ? null : onSelect,
+      semanticLabel: '${session.dayLabel}, ${session.title}',
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'EXERCISE ${index + 1} OF ${lines.length}',
-            style: t.titleSmall?.copyWith(color: c.accent, letterSpacing: 1.2),
-          ),
-          if (line.isRunWalk)
-            Container(
-              height: 180,
-              decoration: BoxDecoration(color: c.accentSoft, borderRadius: UiRadius.all(UiRadius.lg)),
-              child: Icon(Icons.directions_run_rounded, size: 96, color: c.accent),
-            )
-          else if (gif != null)
-            GestureDetector(
-              onTap: onOpenDemo,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280, maxWidth: 360),
-                  child: DemoGif(gif!, radius: UiRadius.lg, semanticLabel: '${line.name} demo'),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Workout Plan · ${session.weekday}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.labelMedium?.copyWith(color: muted, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      session.dayLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.headlineSmall?.copyWith(color: fg, fontWeight: FontWeight.w800, height: 1.1),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      session.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodySmall?.copyWith(color: muted, fontWeight: FontWeight.w600),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          Text(line.name, style: t.headlineLarge),
-          Text(
-            line.plan,
-            style: t.titleLarge?.copyWith(color: c.textMuted, fontWeight: FontWeight.w400),
-          ),
-          if (line.isRunWalk)
-            UiButton(
-              'Open run/walk timer',
-              icon: Icons.timer_outlined,
-              variant: UiButtonVariant.soft,
-              size: UiSize.lg,
-              expand: true,
-              onPressed: onOpenTimer,
-            ),
-          Row(
-            children: [
-              UiIconButton(
-                Icons.undo_rounded,
-                tooltip: 'Previous exercise',
-                variant: UiButtonVariant.outline,
-                size: UiSize.lg,
-                onPressed: onPrevious,
-              ),
-              const SizedBox(width: UiSpace.sm),
-              Expanded(
-                child: UiButton(
-                  isLast ? 'Completed · finish' : 'Completed',
-                  icon: Icons.check_rounded,
-                  size: UiSize.lg,
-                  expand: true,
-                  onPressed: onComplete,
+              const SizedBox(width: 8),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: selected ? Colors.white.withValues(alpha: 0.42) : b.neutralCard,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  completed ? Icons.check_rounded : Icons.fitness_center_rounded,
+                  size: 20,
+                  color: selected ? b.volt.ink : b.volt.fill,
                 ),
               ),
             ],
           ),
-          if (!isLast)
-            Text(
-              'Next: ${lines[index + 1].name}',
-              style: t.bodyLarge?.copyWith(color: c.textMuted),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          const Spacer(),
+          Text(
+            '${session.exercises.length} Exercises · ~${estimateMinutes(session)} min',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.labelMedium?.copyWith(
+              color: muted,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
+          ),
+          const SizedBox(height: 12),
+          VoltPillButton(
+            label: selected ? (completed ? 'Repeat Workout' : 'Start Workout') : 'Select Day',
+            dark: selected,
+            onTap: selected ? onStart : onSelect,
+          ),
         ],
       ),
     );
   }
 }
 
-enum _RowState { idle, done, current, upcoming }
+class _VoltExerciseRow extends StatelessWidget {
+  const _VoltExerciseRow({required this.index, required this.exercise, required this.thumb, required this.onTap});
 
-class _ExerciseRow extends StatelessWidget {
-  const _ExerciseRow({required this.line, required this.thumb, required this.onTap, this.state = _RowState.idle});
-
-  final WorkoutLine line;
+  final int index;
+  final WorkoutExercise exercise;
   final String? thumb;
   final VoidCallback onTap;
-  final _RowState state;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final Widget leading;
-    if (line.isRunWalk) {
-      leading = const UiIconBox(Icons.timer_outlined, size: 56);
-    } else if (thumb != null) {
-      leading = DemoGif(thumb!, size: 56);
-    } else {
-      leading = UiIconBox(Icons.fitness_center_rounded, size: 56, color: colors.textSubtle);
-    }
-    final done = state == _RowState.done;
-    final card = UiCard(
-      padding: const EdgeInsets.all(UiSpace.md),
-      onTap: line.isRunWalk || thumb != null ? onTap : null,
-      selected: state == _RowState.current,
-      semanticLabel: done ? '${line.name}, done' : line.name,
-      child: UiRow(
-        gap: UiSpace.md,
+    final b = BentoPalette.of(context);
+    final t = context.text;
+    const tabular = [FontFeature.tabularFigures()];
+
+    final subtitle = exercise.isCardio
+        ? '${exercise.reps} · ${exercise.rir}'
+        : [
+            if (exercise.pair != null) 'Superset ${exercise.pair}',
+            exercise.setRepLabel,
+            exercise.rir,
+            exercise.displayRest,
+            if (exercise.finisher != null) exercise.finisher!,
+          ].join(' · ');
+
+    return BentoCard(
+      color: b.card,
+      radius: BentoRadius.row,
+      padding: const EdgeInsets.all(12),
+      borderColor: b.hairline,
+      onTap: onTap,
+      semanticLabel: '${exercise.name}, $subtitle',
+      child: Row(
         children: [
-          leading,
+          if (exercise.isCardio)
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: b.volt.fill, borderRadius: BorderRadius.circular(14)),
+              child: Icon(Icons.directions_run_rounded, color: b.volt.ink, size: 26),
+            )
+          else if (thumb != null)
+            DemoGif(thumb!, size: 52, radius: 14)
+          else
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: b.neutralCard, borderRadius: BorderRadius.circular(14)),
+              child: Icon(Icons.fitness_center_rounded, color: b.inkMuted, size: 22),
+            ),
+          const SizedBox(width: 12),
           Expanded(
-            child: UiColumn(
-              gap: UiSpace.xxs,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(line.name, style: context.text.titleSmall),
-                Text(line.plan, style: context.text.bodySmall),
-                if (line.isRunWalk)
-                  const UiStatusPill('Tap for the pace guide', status: UiStatus.accent, icon: Icons.timer_outlined),
+                Text(
+                  exercise.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.titleSmall?.copyWith(color: b.ink, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodySmall?.copyWith(color: b.inkMuted, fontFeatures: tabular),
+                ),
               ],
             ),
           ),
-          if (done)
-            Icon(Icons.check_circle_rounded, color: colors.success)
-          else if (!line.isRunWalk && thumb != null)
-            Icon(Icons.play_circle_outline_rounded, color: colors.accent),
+          const SizedBox(width: 10),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: b.volt.fill, shape: BoxShape.circle),
+            child: Icon(
+              exercise.isCardio ? Icons.timer_outlined : Icons.play_arrow_rounded,
+              size: 17,
+              color: b.volt.ink,
+            ),
+          ),
         ],
       ),
     );
-    return done ? Opacity(opacity: 0.55, child: card) : card;
   }
 }

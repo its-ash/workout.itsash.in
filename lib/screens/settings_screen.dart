@@ -19,19 +19,22 @@ class SettingsScreen extends StatelessWidget {
           const UiListGroup(
             header: 'Program',
             footer:
-                'Sets, reps, RIR (reps in reserve) and rest times follow evidence-based hypertrophy '
-                'guidelines. The session length is an estimate: 40 seconds per set plus rest.',
+                'Volume, exercise selection, RIR targets, rest intervals, and separated conditioning follow '
+                'evidence-based body recomposition guidelines (10–15 fractional sets per muscle group weekly).',
             children: [
               UiListTile(
-                'Push / Pull / Legs',
-                subtitle: 'Six variations per split. Shuffle or step through them on the home screen.',
+                'Evidence-based recomposition blueprint',
+                subtitle:
+                    'Default 4-Day Upper / Lower with a 4-week progressive rotation plus Week 5 recovery deload. '
+                    'Also includes 3-Day Full-Body, 5-Day Hybrid ULPPL, and 6-Day PPL.',
                 icon: Icons.fitness_center_rounded,
+                maxSubtitleLines: 6,
               ),
               UiListTile(
-                'Timers keep counting',
+                'Wall-clock timers & set rest',
                 subtitle:
-                    'The session clock and treadmill timers run from the start time, so closing the app '
-                    'does not lose your place. The screen stays on during a session.',
+                    'The session clock, between-set rest countdown, and separated conditioning timers stay synced '
+                    'even if you switch apps. The screen stays awake while training.',
                 icon: Icons.timer_outlined,
                 maxSubtitleLines: 6,
               ),
