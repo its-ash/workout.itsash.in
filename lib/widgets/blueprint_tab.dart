@@ -35,10 +35,14 @@ class _BlueprintTabState extends State<BlueprintTab> {
   @override
   Widget build(BuildContext context) {
     final store = widget.state.store;
+    final profile = store.profile;
     final split = store.split;
     final b = BentoPalette.of(context);
     final t = context.text;
-    final schedule = scheduleForSplit(split);
+    final schedule = scheduleForSplit(split, profile: profile);
+    final weeks = cycleWeeksFor(profile);
+    final rules = executionRulesFor(profile);
+    final guardrails = recompGuardrailsFor(profile);
     final todayWeekday = DateTime.now().weekday;
 
     final tabs = <(int, String)>[(0, 'Schedule'), if (split.hasWeeklyCycle) (1, 'Cycle'), (2, 'Rules')];
@@ -96,7 +100,7 @@ class _BlueprintTabState extends State<BlueprintTab> {
                   InkWell(
                     onTap: widget.onOpenSplitPicker,
                     child: Text(
-                      split.shortLabel,
+                      split.shortLabelFor(profile),
                       style: t.labelMedium?.copyWith(
                         color: context.colors.isDark ? b.volt.fill : b.ink,
                         fontWeight: FontWeight.w700,
@@ -134,14 +138,14 @@ class _BlueprintTabState extends State<BlueprintTab> {
             gap: 10,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final w in cycleWeeks)
+              for (final w in weeks)
                 _WeekCard(week: w, selected: store.week == w.number, onTap: () => widget.onSelectWeek(w.number)),
             ],
           )
         else
           UiAccordion(
             items: [
-              for (final r in executionRules)
+              for (final r in rules)
                 UiAccordionItem(
                   r.title,
                   subtitle: r.subtitle,
@@ -166,10 +170,13 @@ class _BlueprintTabState extends State<BlueprintTab> {
               runSpacing: 10,
               equalHeight: true,
               children: [
-                _GuardrailTile(item: recompGuardrails[0], icon: Icons.local_fire_department_rounded),
-                _GuardrailTile(item: recompGuardrails[1], icon: Icons.restaurant_rounded),
-                _GuardrailTile(item: recompGuardrails[2], icon: Icons.directions_walk_rounded),
-                _GuardrailTile(item: recompGuardrails[3], icon: Icons.bedtime_rounded),
+                _GuardrailTile(item: guardrails[0], icon: Icons.local_fire_department_rounded),
+                _GuardrailTile(item: guardrails[1], icon: Icons.restaurant_rounded),
+                _GuardrailTile(
+                  item: guardrails[2],
+                  icon: profile.isFemale ? Icons.wb_sunny_rounded : Icons.egg_alt_rounded,
+                ),
+                _GuardrailTile(item: guardrails[3], icon: Icons.bedtime_rounded),
               ],
             ),
           ],

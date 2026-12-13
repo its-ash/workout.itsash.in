@@ -95,20 +95,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _openSplitPicker() async {
     if (_s.store.isActive) return;
+    final profile = _s.store.profile;
     final picked = await UiSheet.show<SplitKind>(
       context,
       title: 'Choose training split',
-      subtitle: '10–15 fractional sets per muscle group weekly.',
+      subtitle: profile.isFemale
+          ? 'Glute triad, bone-density loading & posture-optimized splits.'
+          : 'Upper-chest contouring & systemic fat-loss weekly splits.',
       child: UiChoiceCards<SplitKind>(
         value: _s.store.split,
         options: [
           for (final s in SplitKind.values)
             UiChoice(
               s,
-              s.label,
-              description: s.subtitle,
+              s.labelFor(profile),
+              description: s.subtitleFor(profile),
               trailing: '${s.liftingDays}d/wk',
-              icon: s == SplitKind.upperLower4 ? Icons.star_rounded : Icons.calendar_view_week_rounded,
+              icon: switch (s) {
+                SplitKind.upperLower4 => Icons.star_rounded,
+                SplitKind.targeted4 => profile.isFemale ? Icons.auto_awesome_rounded : Icons.track_changes_rounded,
+                _ => Icons.calendar_view_week_rounded,
+              },
             ),
         ],
         onChanged: (v) => Navigator.of(context).pop(v),
@@ -165,6 +172,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         listenable: Listenable.merge([store, _s.restTimer, ..._s.allTimers]),
         builder: (context, _) {
           final b = BentoPalette.of(context);
+          final profile = store.profile;
           final session = store.session;
           final active = store.isActive;
           final cardioTimer = _s.activeCardioTimer;
@@ -176,12 +184,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             _ => 'Workout',
           };
           final headerSubtitle = switch (tabIndex) {
-            1 => 'Low-impact conditioning & mobility',
-            2 => '${store.split.label} · Blueprint',
+            1 => profile.isFemale ? 'Low-impact conditioning & mobility' : 'Fat-loss conditioning & mobility',
+            2 => '${store.split.labelFor(profile)} · Blueprint',
             _ =>
               store.split.hasWeeklyCycle
-                  ? '${store.split.shortLabel} · W${store.week} ${cycleWeekOf(store.week).shortName}'
-                  : store.split.label,
+                  ? '${store.split.shortLabelFor(profile)} · W${store.week} ${cycleWeekOf(store.week, profile: profile).shortName}'
+                  : store.split.labelFor(profile),
           };
 
           return Scaffold(
@@ -227,9 +235,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           subtitle: headerSubtitle,
                           active: active,
                           onOpenSplitPicker: _openSplitPicker,
-                          onOpenSettings: () => Navigator.of(
-                            context,
-                          ).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(demos: _s.demos))),
+                          onOpenSettings: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => SettingsScreen(store: store, demos: _s.demos),
+                            ),
+                          ),
                         ),
                         if (cardioTimer != null)
                           UiPromoBanner(
@@ -379,7 +389,7 @@ class _VoltHomeBody extends StatelessWidget {
             scrollable: true,
             spacing: 8,
             children: [
-              for (final w in cycleWeeks)
+              for (final w in cycleWeeksFor(store.profile))
                 _VoltWeekPill(
                   label: '${w.code} · ${w.shortName}',
                   selected: store.week == w.number,

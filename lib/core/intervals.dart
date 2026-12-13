@@ -174,6 +174,36 @@ const intervalWalkPlan = IntervalPlan(
   ],
 );
 
+/// 20 min weight-bearing incline run HIIT (large fat-mass reduction SMD 0.82–0.85).
+const inclineRunHiitPlan = IntervalPlan(
+  id: 'incline_run_hiit',
+  title: 'Incline Run HIIT',
+  subtitle: '8 rounds × 45s incline run / 60s brisk walk · high fat-loss output',
+  badge: '20 min · Run HIIT',
+  dayHint: 'Tuesday',
+  mets: {'3.0 mph': 3.3, '3.2 mph': 3.8, '3.5 mph': 4.3, '6.5 mph': 12.2},
+  segments: [
+    IntervalSegment('Warm-Up Walk', '3.5 mph', '2%', 180),
+    IntervalSegment('Run Interval 1', '6.5 mph', '5%', 45),
+    IntervalSegment('Recovery Walk 1', '3.2 mph', '2%', 60),
+    IntervalSegment('Run Interval 2', '6.5 mph', '5%', 45),
+    IntervalSegment('Recovery Walk 2', '3.2 mph', '2%', 60),
+    IntervalSegment('Run Interval 3', '6.5 mph', '5%', 45),
+    IntervalSegment('Recovery Walk 3', '3.2 mph', '2%', 60),
+    IntervalSegment('Run Interval 4', '6.5 mph', '5%', 45),
+    IntervalSegment('Recovery Walk 4', '3.2 mph', '2%', 60),
+    IntervalSegment('Run Interval 5', '6.5 mph', '5%', 45),
+    IntervalSegment('Recovery Walk 5', '3.2 mph', '2%', 60),
+    IntervalSegment('Run Interval 6', '6.5 mph', '5%', 45),
+    IntervalSegment('Recovery Walk 6', '3.2 mph', '2%', 60),
+    IntervalSegment('Run Interval 7', '6.5 mph', '5%', 45),
+    IntervalSegment('Recovery Walk 7', '3.2 mph', '2%', 60),
+    IntervalSegment('Run Interval 8', '6.5 mph', '5%', 45),
+    IntervalSegment('Recovery Walk 8', '3.2 mph', '2%', 60),
+    IntervalSegment('Cool-Down Walk', '3.0 mph', '1%', 180),
+  ],
+);
+
 /// 10 min quick run/walk conditioning option (separated from lifting).
 const runWalkPlan = IntervalPlan(
   id: 'run_walk',
@@ -194,6 +224,7 @@ const runWalkPlan = IntervalPlan(
 
 const allCardioPlans = <IntervalPlan>[
   inclineWalk12330Plan,
+  inclineRunHiitPlan,
   hiitCardioPlan,
   zone2WalkPlan,
   intervalWalkPlan,

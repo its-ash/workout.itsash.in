@@ -1,21 +1,44 @@
-/// Evidence-based recomposition workout program:
-/// - 4-Day Upper / Lower (default) with 4-Week Progressive Rotation + Week 5 Deload
-/// - 3-Day Full-Body, 5-Day Hybrid ULPPL, and 6-Day Push / Pull / Legs
+/// Evidence-based recomposition workout program with Male (upper-chest contour
+/// & systemic fat loss) and Female (glute triad, bone density & posture) variants:
+/// - 4-Day Upper / Lower (or Lower / Upper) default with 4-Week Progressive Rotation + Week 5 Deload
+/// - 4-Day Goal-Focused Blueprint (Chest Contour / Glute & Hourglass)
+/// - 3-Day Full-Body, 5-Day Hybrid, and 6-Day High-Frequency splits
 library;
+
+import 'profile.dart';
+
+part 'female_sessions.dart';
 
 enum SplitKind {
   upperLower4(
     label: '4-Day Upper / Lower',
     shortLabel: '4-Day U/L',
-    subtitle: 'Recommended default · 4-week progressive rotation + deload',
+    subtitle: 'Recommended default · upper-chest contour + 4-week progressive cycle',
+    femaleLabel: '4-Day Upper / Lower',
+    femaleShortLabel: '4-Day U/L',
+    femaleSubtitle: 'Recommended default · posture upper, glute-priority lower + 4-week cycle',
     liftingDays: 4,
     cardioDays: 2,
     hasWeeklyCycle: true,
   ),
+  targeted4(
+    label: '4-Day Chest Contour',
+    shortLabel: 'Chest Contour',
+    subtitle: 'Study-backed 15°–30° upper-chest reshaping, compounds & run HIIT',
+    femaleLabel: '4-Day Glute & Hourglass',
+    femaleShortLabel: 'Glute Sculpt',
+    femaleSubtitle: 'Matched Upper/Lower days · hourglass posture + glute hypertrophy triad',
+    liftingDays: 4,
+    cardioDays: 2,
+    hasWeeklyCycle: false,
+  ),
   fullBody3(
     label: '3-Day Full-Body',
     shortLabel: '3-Day Full',
-    subtitle: '3×/wk frequency · low soreness · 4 days for cardio & recovery',
+    subtitle: '3×/wk compound fat loss & upper-chest balance · 4 cardio/recovery days',
+    femaleLabel: '3-Day Full-Body Sculpt',
+    femaleShortLabel: '3-Day Full',
+    femaleSubtitle: '3×/wk glutes, bone-loading compounds & posture · 4 recovery days',
     liftingDays: 3,
     cardioDays: 2,
     hasWeeklyCycle: false,
@@ -23,7 +46,10 @@ enum SplitKind {
   hybridUlppl5(
     label: '5-Day Hybrid ULPPL',
     shortLabel: '5-Day ULPPL',
-    subtitle: 'Upper/Lower + Push/Pull/Legs · extra arm & delt focus',
+    subtitle: 'Upper/Lower + Push/Pull/Legs · extra upper-chest, back & arm volume',
+    femaleLabel: '5-Day Hybrid ULPPL',
+    femaleShortLabel: '5-Day ULPPL',
+    femaleSubtitle: 'Matched Upper/Lower + Push/Pull/Legs · glute, posture & shoulder focus',
     liftingDays: 5,
     cardioDays: 1,
     hasWeeklyCycle: false,
@@ -31,7 +57,10 @@ enum SplitKind {
   ppl6(
     label: '6-Day Push / Pull / Legs',
     shortLabel: '6-Day PPL',
-    subtitle: 'High-volume 2×/wk · short focused sessions for advanced lifters',
+    subtitle: 'High-volume 2×/wk · angle-optimized chest, back & leg focus',
+    femaleLabel: '6-Day Push / Pull / Legs',
+    femaleShortLabel: '6-Day PPL',
+    femaleSubtitle: 'Matched Push/Pull/Legs 2×/wk · sculpted shoulders, posture & glute triad',
     liftingDays: 6,
     cardioDays: 1,
     hasWeeklyCycle: false,
@@ -41,6 +70,9 @@ enum SplitKind {
     required this.label,
     required this.shortLabel,
     required this.subtitle,
+    required this.femaleLabel,
+    required this.femaleShortLabel,
+    required this.femaleSubtitle,
     required this.liftingDays,
     required this.cardioDays,
     required this.hasWeeklyCycle,
@@ -49,9 +81,16 @@ enum SplitKind {
   final String label;
   final String shortLabel;
   final String subtitle;
+  final String femaleLabel;
+  final String femaleShortLabel;
+  final String femaleSubtitle;
   final int liftingDays;
   final int cardioDays;
   final bool hasWeeklyCycle;
+
+  String labelFor(WorkoutProfile profile) => profile.isFemale ? femaleLabel : label;
+  String shortLabelFor(WorkoutProfile profile) => profile.isFemale ? femaleShortLabel : shortLabel;
+  String subtitleFor(WorkoutProfile profile) => profile.isFemale ? femaleSubtitle : subtitle;
 
   static SplitKind? byName(String? name) {
     for (final s in values) {
@@ -143,11 +182,13 @@ class WorkoutSession {
     required this.title,
     required this.subtitle,
     required this.exercises,
+    this.profile = WorkoutProfile.male,
     this.week = 1,
     this.patternTag,
   });
 
   final String id;
+  final WorkoutProfile profile;
   final SplitKind split;
   final String dayCode;
   final String dayLabel;
@@ -178,8 +219,8 @@ const _ulWeek1 = <WorkoutSession>[
     weekday: 'Mon',
     weekdayNumber: 1,
     focus: FocusArea.upper,
-    title: 'Incline Push & Vertical Pull',
-    subtitle: 'Controlled full-ROM foundation with 3-1-1-0 tempo',
+    title: 'Upper-Chest & Back Priority',
+    subtitle: '15°–30° incline, crossovers & pulling balance with 3-1-1-0 tempo',
     patternTag: 'Foundation',
     exercises: [
       WorkoutExercise(
@@ -189,7 +230,17 @@ const _ulWeek1 = <WorkoutSession>[
         rir: '2 RIR',
         restSeconds: 120,
         tempo: _w1Tempo,
-        cue: 'Lower to upper chest; elbows ~45°; brief 1s pause on chest.',
+        cue: '15°–30° incline maximizes upper-chest thickness; keep elbows ~45° from torso with 1s chest pause.',
+      ),
+      WorkoutExercise(
+        name: 'Bent-Forward Cable Crossover',
+        sets: 3,
+        reps: '10–15',
+        rir: '1–2 RIR',
+        restSeconds: 90,
+        tempo: _w1Tempo,
+        cue:
+            'Keep torso steady; sweep hands together in a smooth arc without letting shoulders hyperextend behind torso.',
       ),
       WorkoutExercise(
         name: 'Wide-Pronated Lat Pulldown',
@@ -198,7 +249,7 @@ const _ulWeek1 = <WorkoutSession>[
         rir: '2 RIR',
         restSeconds: 120,
         tempo: _w1Tempo,
-        cue: 'Grip slightly wider than shoulders; full upward scapular stretch.',
+        cue: 'Balances pushing volume and opens chest posture; full upward scapular stretch.',
       ),
       WorkoutExercise(
         name: 'Flat Dumbbell Bench Press',
@@ -207,7 +258,7 @@ const _ulWeek1 = <WorkoutSession>[
         rir: '1–2 RIR',
         restSeconds: 120,
         tempo: _w1Tempo,
-        cue: 'Deep stretch at chest level; smooth press without banging bells.',
+        cue: 'Mid-chest sternocostal load; keep elbows ~45° under wrists and press smoothly.',
       ),
       WorkoutExercise(
         name: 'Seated Cable Row (Neutral Handle)',
@@ -216,7 +267,7 @@ const _ulWeek1 = <WorkoutSession>[
         rir: '1–2 RIR',
         restSeconds: 90,
         tempo: _w1Tempo,
-        cue: 'Let shoulder blades protract slightly forward, then retract fully.',
+        cue: 'Retract shoulder blades fully to balance shoulder mechanics and square chest posture.',
       ),
       WorkoutExercise(
         name: 'Standing Dumbbell Lateral Raise',
@@ -256,18 +307,18 @@ const _ulWeek1 = <WorkoutSession>[
     weekday: 'Tue',
     weekdayNumber: 2,
     focus: FocusArea.lower,
-    title: 'Squat & Hip Hinge Priority',
-    subtitle: 'Deep quad, glute, and hamstring mechanical tension',
+    title: 'Compound Fat Loss & Core',
+    subtitle: 'High-output lower-body compounds driving systemic fat loss + plank endurance',
     patternTag: 'Foundation',
     exercises: [
       WorkoutExercise(
         name: 'High-Bar Barbell Back Squat',
         sets: 4,
-        reps: '8–10',
+        reps: '6–10',
         rir: '2 RIR',
         restSeconds: 150,
         tempo: _w1Tempo,
-        cue: 'Descend as deep as neutral spine allows for quad, glute, and adductor stimulus.',
+        cue: 'Large compound lift maximizing caloric burn and natural testosterone support.',
       ),
       WorkoutExercise(
         name: 'Barbell Romanian Deadlift',
@@ -279,13 +330,13 @@ const _ulWeek1 = <WorkoutSession>[
         cue: 'Soft knee bend; hinge hips straight back to a deep hamstring stretch.',
       ),
       WorkoutExercise(
-        name: 'Dumbbell Bulgarian Split Squat',
+        name: 'Walking Dumbbell Lunge',
         sets: 3,
-        reps: '8–10/leg',
+        reps: '10/leg',
         rir: '2 RIR',
         restSeconds: 120,
         tempo: _w1Tempo,
-        cue: 'Slight forward torso lean; drop back knee deeply and pause 1s.',
+        cue: 'High-demand unilateral lower-body compound for systemic fat-loss output.',
       ),
       WorkoutExercise(
         name: 'Seated Leg Curl Machine',
@@ -306,13 +357,12 @@ const _ulWeek1 = <WorkoutSession>[
         cue: 'Straight knees; 1-second dead pause in full bottom stretch.',
       ),
       WorkoutExercise(
-        name: 'Kneeling Rope Cable Crunch',
+        name: 'Weighted Front Plank',
         sets: 3,
-        reps: '12–15',
+        reps: '45–60s',
         rir: '1–2 RIR',
         restSeconds: 60,
-        tempo: _w1Tempo,
-        cue: 'Keep hips fixed; curl ribcage toward pelvis via spinal flexion.',
+        cue: 'Core endurance; brace ribs down toward pelvis with neutral lower back.',
       ),
     ],
   ),
@@ -325,10 +375,19 @@ const _ulWeek1 = <WorkoutSession>[
     weekday: 'Thu',
     weekdayNumber: 4,
     focus: FocusArea.upper,
-    title: 'Horizontal Row & Delt Priority',
-    subtitle: 'Mid-back thickness, overhead stability, and arm balance',
+    title: '15° Incline, Pec Deck & Rows',
+    subtitle: 'Second upper-chest exposure paired with heavy mid-back pulling balance',
     patternTag: 'Foundation',
     exercises: [
+      WorkoutExercise(
+        name: '15° Low-Incline Dumbbell Bench Press',
+        sets: 3,
+        reps: '8–12',
+        rir: '2 RIR',
+        restSeconds: 120,
+        tempo: _w1Tempo,
+        cue: '15° low incline targets upper and mid pecs cleanly; elbows ~45° under wrists.',
+      ),
       WorkoutExercise(
         name: 'Chest-Supported T-Bar Row',
         sets: 4,
@@ -339,13 +398,13 @@ const _ulWeek1 = <WorkoutSession>[
         cue: 'Pull elbows wide-to-mid to load mid-traps and rhomboids cleanly.',
       ),
       WorkoutExercise(
-        name: 'Seated Dumbbell Overhead Press',
+        name: 'Pec Deck Machine Fly',
         sets: 3,
-        reps: '8–10',
-        rir: '2 RIR',
-        restSeconds: 120,
+        reps: '10–15',
+        rir: '1–2 RIR',
+        restSeconds: 90,
         tempo: _w1Tempo,
-        cue: 'Press in slight scapular plane with elbows 20–30° forward.',
+        cue: 'Keep upper back planted against pad; sweep arms in a smooth arc without shoulder hyperextension.',
       ),
       WorkoutExercise(
         name: 'Weighted Chest Dip',
@@ -354,7 +413,7 @@ const _ulWeek1 = <WorkoutSession>[
         rir: '1–2 RIR',
         restSeconds: 120,
         tempo: _w1Tempo,
-        cue: 'Slight forward torso lean; descend into comfortable deep pec stretch.',
+        cue: 'Slight forward torso lean for pecs; swap to Horizontal Cable Fly if front shoulder hurts.',
       ),
       WorkoutExercise(
         name: 'Neutral-Grip Lat Pulldown',
@@ -367,7 +426,7 @@ const _ulWeek1 = <WorkoutSession>[
       ),
       WorkoutExercise(
         name: 'Single-Arm Cable Lateral Raise',
-        sets: 4,
+        sets: 3,
         reps: '12–15',
         rir: '1 RIR',
         restSeconds: 75,
@@ -413,8 +472,8 @@ const _ulWeek1 = <WorkoutSession>[
     weekday: 'Fri',
     weekdayNumber: 5,
     focus: FocusArea.lower,
-    title: 'Hip Thrust & Quad Isolation',
-    subtitle: 'Lower spinal fatigue with targeted glute and rectus femoris load',
+    title: 'Hip Thrust, Legs & Rotations',
+    subtitle: 'Lower-body compound volume paired with controlled torso rotations',
     patternTag: 'Foundation',
     exercises: [
       WorkoutExercise(
@@ -436,13 +495,13 @@ const _ulWeek1 = <WorkoutSession>[
         cue: 'Feet low-to-mid on sled; maximize knee flexion without lumbar rounding.',
       ),
       WorkoutExercise(
-        name: 'Seated Leg Curl Machine',
+        name: 'Dumbbell Bulgarian Split Squat',
         sets: 3,
-        reps: '12–15',
-        rir: '1 RIR',
-        restSeconds: 90,
+        reps: '8–10/leg',
+        rir: '2 RIR',
+        restSeconds: 120,
         tempo: _w1Tempo,
-        cue: 'Smooth tempo; full squeeze and deep stretch on every rep.',
+        cue: 'Slight forward torso lean; drop back knee deeply and pause 1s.',
       ),
       WorkoutExercise(
         name: 'Seated Leg Extension',
@@ -463,13 +522,13 @@ const _ulWeek1 = <WorkoutSession>[
         cue: 'Keep knees nearly locked; full ankle dorsiflexion pause at bottom.',
       ),
       WorkoutExercise(
-        name: 'Hanging Leg Raise',
+        name: 'Cable Torso Rotation',
         sets: 3,
-        reps: '10–15',
+        reps: '12/side',
         rir: '1–2 RIR',
         restSeconds: 60,
         tempo: _w1Tempo,
-        cue: 'Curl pelvis upward toward ribs at top; eliminate momentum.',
+        cue: 'Controlled torso rotations for core endurance; brace hips steady and rotate through upper trunk.',
       ),
     ],
   ),
@@ -495,7 +554,7 @@ const _ulWeek2 = <WorkoutSession>[
         reps: '6–8',
         rir: '2 RIR',
         restSeconds: 150,
-        cue: 'Independent dumbbell path for deep stretch and heavy tension.',
+        cue: 'Optimal 30° upper-chest angle; keep elbows ~45° under wrists.',
       ),
       WorkoutExercise(
         name: 'Weighted Pull-Up',
@@ -511,7 +570,7 @@ const _ulWeek2 = <WorkoutSession>[
         reps: '6–8',
         rir: '2 RIR',
         restSeconds: 150,
-        cue: 'Heavy horizontal pushing strength stimulus.',
+        cue: 'Heavy sternocostal chest strength; elbows ~45° without flaring straight out.',
       ),
       WorkoutExercise(
         name: 'Bent-Over Barbell Row',
@@ -520,6 +579,14 @@ const _ulWeek2 = <WorkoutSession>[
         rir: '2 RIR',
         restSeconds: 120,
         cue: 'Heavy free-weight horizontal pull + isometric posterior chain work.',
+      ),
+      WorkoutExercise(
+        name: 'Pec Deck Machine Fly',
+        sets: 3,
+        reps: '10–12',
+        rir: '1 RIR',
+        restSeconds: 90,
+        cue: 'Upper back planted on pad; bring hands together without shoulder hyperextension.',
       ),
       WorkoutExercise(
         name: 'Machine Lateral Raise',
@@ -646,6 +713,14 @@ const _ulWeek2 = <WorkoutSession>[
         rir: '1–2 RIR',
         restSeconds: 120,
         cue: 'Stable heavy press converging arms across the midline.',
+      ),
+      WorkoutExercise(
+        name: 'Horizontal Cable Fly',
+        sets: 3,
+        reps: '12–15',
+        rir: '1 RIR',
+        restSeconds: 90,
+        cue: 'Shoulder-safe cable fly; keep torso steady and stop before shoulder hyperextension.',
       ),
       WorkoutExercise(
         name: 'Supinated Lat Pulldown',
@@ -959,14 +1034,14 @@ const _ulWeek3 = <WorkoutSession>[
         cue: 'Controlled vertical overhead press.',
       ),
       WorkoutExercise(
-        name: 'High-to-Low Cable Crossover',
+        name: 'Bent-Forward Cable Crossover',
         sets: 3,
         reps: '12–15',
         rir: '1 RIR',
         restSeconds: 60,
         restLabel: '60s → B2',
         pair: 'B1',
-        cue: 'Lower/sternal pec adduction paired with tight-elbow vertical pull.',
+        cue: 'Upper/mid pec adduction with steady torso; avoid shoulder hyperextension behind torso.',
       ),
       WorkoutExercise(
         name: 'Close-Grip V-Bar Lat Pulldown',
@@ -1274,7 +1349,15 @@ const _ulWeek4 = <WorkoutSession>[
         reps: '8–10',
         rir: '1 RIR',
         restSeconds: 120,
-        cue: 'Chest-leaning dip; straight sets with controlled bottom stretch.',
+        cue: 'Slight forward lean; swap to Horizontal Cable Fly if front shoulder irritates.',
+      ),
+      WorkoutExercise(
+        name: 'Feet-Elevated Push-Up',
+        sets: 3,
+        reps: '10–15',
+        rir: '1 RIR',
+        restSeconds: 90,
+        cue: 'Elevated feet bias upper-chest fibers; keep elbows ~45° from torso and brace core.',
       ),
       WorkoutExercise(
         name: 'Straight-Arm Cable Lat Pullover',
@@ -1408,6 +1491,252 @@ final _ulWeek5 = <WorkoutSession>[
       patternTag: 'Deload',
       exercises: [for (final e in s.exercises) e.deload()],
     ),
+];
+
+/// Study-backed 4-Day Fat-Loss and Chest-Reshaping Blueprint targeting
+/// pseudogynecomastia fat reduction + upper-chest contouring (15°–30° incline,
+/// flat press, pec deck, crossovers, compound lower body, HIIT & core endurance).
+const _maleTargeted4Sessions = <WorkoutSession>[
+  WorkoutSession(
+    id: 'contour-d1',
+    split: SplitKind.targeted4,
+    dayCode: 'day-1',
+    dayLabel: 'Day 1 · Upper Chest',
+    weekday: 'Mon',
+    weekdayNumber: 1,
+    focus: FocusArea.upper,
+    title: 'Upper-Chest Priority & Back',
+    subtitle: '30° incline press, crossovers, pec deck & pulling posture balance',
+    patternTag: 'Chest Contour',
+    exercises: [
+      WorkoutExercise(
+        name: '30° Incline Dumbbell Press',
+        sets: 4,
+        reps: '8–10',
+        rir: '1–2 RIR',
+        restSeconds: 120,
+        cue: '15°–30° incline maximizes upper-chest growth (Chaves et al.); keep elbows ~45° from torso.',
+      ),
+      WorkoutExercise(
+        name: 'Bent-Forward Cable Crossover',
+        sets: 3,
+        reps: '10–15',
+        rir: '1 RIR',
+        restSeconds: 90,
+        cue: 'Keep torso steady; sweep hands together smoothly without shoulder hyperextension.',
+      ),
+      WorkoutExercise(
+        name: 'Pec Deck Machine Fly',
+        sets: 3,
+        reps: '10–15',
+        rir: '1 RIR',
+        restSeconds: 90,
+        cue: 'Upper back planted firmly on pad; squeeze pecs without flaring elbows behind torso.',
+      ),
+      WorkoutExercise(
+        name: 'Seated Cable Row (Neutral Handle)',
+        sets: 3,
+        reps: '10–12',
+        rir: '1–2 RIR',
+        restSeconds: 90,
+        cue: 'Balances pushing volume and pulls shoulders back for a squarer chest silhouette.',
+      ),
+      WorkoutExercise(
+        name: 'Wide-Pronated Lat Pulldown',
+        sets: 3,
+        reps: '8–12',
+        rir: '1–2 RIR',
+        restSeconds: 120,
+        cue: 'Full upward scapular stretch; drives upper-torso width.',
+      ),
+      WorkoutExercise(
+        name: 'Feet-Elevated Push-Up',
+        sets: 3,
+        reps: '10–15',
+        rir: '1 RIR',
+        restSeconds: 75,
+        cue: 'Elevated feet shift load to upper pecs; keep elbows ~45° and core braced.',
+      ),
+    ],
+  ),
+  WorkoutSession(
+    id: 'contour-d2',
+    split: SplitKind.targeted4,
+    dayCode: 'day-2',
+    dayLabel: 'Day 2 · Lower + HIIT',
+    weekday: 'Tue',
+    weekdayNumber: 2,
+    focus: FocusArea.lower,
+    title: 'Lower Compound & Run HIIT',
+    subtitle: 'Heavy lower-body compounds + weight-bearing incline run intervals',
+    patternTag: 'Chest Contour',
+    exercises: [
+      WorkoutExercise(
+        name: 'High-Bar Barbell Back Squat',
+        sets: 4,
+        reps: '6–10',
+        rir: '2 RIR',
+        restSeconds: 150,
+        cue: 'High-output full-body compound supporting caloric burn and testosterone balance.',
+      ),
+      WorkoutExercise(
+        name: 'Barbell Romanian Deadlift',
+        sets: 3,
+        reps: '8–10',
+        rir: '2 RIR',
+        restSeconds: 150,
+        cue: 'Soft knees; hinge hips straight back to deep hamstring tension.',
+      ),
+      WorkoutExercise(
+        name: 'Walking Dumbbell Lunge',
+        sets: 3,
+        reps: '10/leg',
+        rir: '1–2 RIR',
+        restSeconds: 120,
+        cue: 'Continuous unilateral stride maximizing systemic energy expenditure.',
+      ),
+      WorkoutExercise(
+        name: 'Dumbbell Bulgarian Split Squat',
+        sets: 3,
+        reps: '10/leg',
+        rir: '1–2 RIR',
+        restSeconds: 90,
+        cue: 'Controlled descent with brief bottom pause.',
+      ),
+      WorkoutExercise(
+        name: 'Standing Calf Raise',
+        sets: 3,
+        reps: '12–15',
+        rir: '1 RIR',
+        restSeconds: 75,
+        cue: 'Straight knees with 1s bottom stretch pause.',
+      ),
+    ],
+  ),
+  WorkoutSession(
+    id: 'contour-d3',
+    split: SplitKind.targeted4,
+    dayCode: 'day-3',
+    dayLabel: 'Day 3 · Full Chest',
+    weekday: 'Thu',
+    weekdayNumber: 4,
+    focus: FocusArea.upper,
+    title: 'Full Chest & Pulling Balance',
+    subtitle: 'Flat press, 15° incline, dips or horizontal fly, and unilateral rows',
+    patternTag: 'Chest Contour',
+    exercises: [
+      WorkoutExercise(
+        name: 'Flat Barbell Bench Press',
+        sets: 3,
+        reps: '6–10',
+        rir: '1–2 RIR',
+        restSeconds: 150,
+        cue: 'Builds mid/lower sternocostal pec thickness; keep elbows ~45° under wrists.',
+      ),
+      WorkoutExercise(
+        name: '15° Low-Incline Dumbbell Bench Press',
+        sets: 3,
+        reps: '8–12',
+        rir: '1–2 RIR',
+        restSeconds: 120,
+        cue: 'Low 15° angle loads upper and mid chest without shifting to front delts.',
+      ),
+      WorkoutExercise(
+        name: 'Weighted Chest Dip',
+        sets: 3,
+        reps: '8–12',
+        rir: '1–2 RIR',
+        restSeconds: 120,
+        cue: 'Slight forward torso lean for pectorals; skip or swap to Horizontal Cable Fly if front shoulder hurts.',
+      ),
+      WorkoutExercise(
+        name: 'Horizontal Cable Fly',
+        sets: 3,
+        reps: '12–15',
+        rir: '1 RIR',
+        restSeconds: 75,
+        cue: 'Shoulder-safe pec adduction; keep chest proud and stop before shoulder hyperextension.',
+      ),
+      WorkoutExercise(
+        name: 'Single-Arm Dumbbell Row',
+        sets: 3,
+        reps: '10–12/arm',
+        rir: '1–2 RIR',
+        restSeconds: 90,
+        cue: 'Bench-supported; deep bottom reach and strong upper-back pull.',
+      ),
+      WorkoutExercise(
+        name: 'High-Pulley Cable Rope Face Pull',
+        sets: 3,
+        reps: '12–15',
+        rir: '1 RIR',
+        restSeconds: 75,
+        cue: 'External rotation protects shoulder joints across heavy pressing days.',
+      ),
+    ],
+  ),
+  WorkoutSession(
+    id: 'contour-d4',
+    split: SplitKind.targeted4,
+    dayCode: 'day-4',
+    dayLabel: 'Day 4 · Core & Cardio',
+    weekday: 'Sat',
+    weekdayNumber: 6,
+    focus: FocusArea.fullBody,
+    title: 'Conditioning & Core Endurance',
+    subtitle: 'Planks, controlled torso rotations, deep push-ups & steady-state cardio',
+    patternTag: 'Chest Contour',
+    exercises: [
+      WorkoutExercise(
+        name: 'Dumbbell Goblet Squat',
+        sets: 3,
+        reps: '12–15',
+        rir: '2 RIR',
+        restSeconds: 90,
+        cue: 'Metabolic lower-body opener to elevate calorie burn before core work.',
+      ),
+      WorkoutExercise(
+        name: 'Deep Push-Up',
+        sets: 3,
+        reps: '10–15',
+        rir: '1–2 RIR',
+        restSeconds: 75,
+        cue: 'Elevated-hand deep push-up for full pectoral stretch; elbows ~45° from torso.',
+      ),
+      WorkoutExercise(
+        name: 'Weighted Front Plank',
+        sets: 4,
+        reps: '45–60s',
+        rir: '1 RIR',
+        restSeconds: 60,
+        cue: 'Core endurance staple; keep ribs down and neutral spine.',
+      ),
+      WorkoutExercise(
+        name: 'Cable Torso Rotation',
+        sets: 3,
+        reps: '12/side',
+        rir: '1–2 RIR',
+        restSeconds: 60,
+        cue: 'Controlled torso rotations; brace hips and rotate smoothly through obliques.',
+      ),
+      WorkoutExercise(
+        name: 'Cable Pallof Press',
+        sets: 3,
+        reps: '12/side',
+        rir: '1–2 RIR',
+        restSeconds: 60,
+        cue: 'Anti-rotation trunk stability.',
+      ),
+      WorkoutExercise(
+        name: 'Hanging Leg Raise',
+        sets: 3,
+        reps: '10–15',
+        rir: '1–2 RIR',
+        restSeconds: 60,
+        cue: 'Curl pelvis toward ribs cleanly without swinging.',
+      ),
+    ],
+  ),
 ];
 
 const _fullBody3Sessions = <WorkoutSession>[
@@ -2268,6 +2597,42 @@ WorkoutExercise _cardioFinisherFor(WorkoutSession s) {
       cardioPlanId: 'treadmill',
     );
   }
+  if (!s.profile.isFemale && (s.dayCode == 'lower-a' || s.dayCode == 'day-2')) {
+    return const WorkoutExercise(
+      name: 'Incline Run HIIT',
+      sets: 1,
+      reps: '20 min',
+      rir: '8 × 45s incline run / 60s walk',
+      restSeconds: 0,
+      restLabel: 'Cardio',
+      cue: 'Weight-bearing running intervals produce strong fat-mass reductions (SMD 0.82–0.85).',
+      cardioPlanId: 'incline_run_hiit',
+    );
+  }
+  if (!s.profile.isFemale && s.dayCode == 'day-4') {
+    return const WorkoutExercise(
+      name: 'Zone 2 Incline Walk',
+      sets: 1,
+      reps: '35 min',
+      rir: '55–70% max HR · steady state',
+      restSeconds: 0,
+      restLabel: 'Cardio',
+      cue: 'Steady-state aerobic conditioning (55–70% max HR) to sustain fat loss without joint fatigue.',
+      cardioPlanId: 'zone2_walk',
+    );
+  }
+  if (s.profile.isFemale && s.dayCode == 'day-4') {
+    return const WorkoutExercise(
+      name: 'Low-Impact HIIT Intervals',
+      sets: 1,
+      reps: '15 min',
+      rir: '8 × 30s hard / 60s easy',
+      restSeconds: 0,
+      restLabel: 'Cardio',
+      cue: 'Bike or rower intervals boost VO2max and calorie expenditure without joint pounding.',
+      cardioPlanId: 'hiit_erg',
+    );
+  }
   return switch (s.focus) {
     FocusArea.lower || FocusArea.legs => const WorkoutExercise(
       name: 'Zone 2 Incline Walk',
@@ -2304,6 +2669,7 @@ WorkoutExercise _cardioFinisherFor(WorkoutSession s) {
 
 WorkoutSession _withCardio(WorkoutSession s) => WorkoutSession(
   id: s.id,
+  profile: s.profile,
   split: s.split,
   dayCode: s.dayCode,
   dayLabel: s.dayLabel,
@@ -2324,17 +2690,29 @@ final List<WorkoutSession> workoutSessions = List.unmodifiable([
     ..._ulWeek3,
     ..._ulWeek4,
     ..._ulWeek5,
+    ..._maleTargeted4Sessions,
     ..._fullBody3Sessions,
     ..._hybridUlppl5Sessions,
     ..._ppl6Sessions,
+    ..._fUlWeek1,
+    ..._fUlWeek2,
+    ..._fUlWeek3,
+    ..._fUlWeek4,
+    ..._fUlWeek5,
+    ..._fTargeted4Sessions,
+    ..._fFullBody3Sessions,
+    ..._fHybrid5Sessions,
+    ..._fPpl6Sessions,
   ])
     _withCardio(s),
 ]);
 
-List<WorkoutSession> sessionsFor(SplitKind split, {int week = 1}) {
+List<WorkoutSession> sessionsFor(SplitKind split, {int week = 1, WorkoutProfile profile = WorkoutProfile.male}) {
   final w = split.hasWeeklyCycle ? week.clamp(1, 5) : 1;
-  return workoutSessions.where((s) => s.split == split && s.week == w).toList(growable: false);
+  return workoutSessions.where((s) => s.profile == profile && s.split == split && s.week == w).toList(growable: false);
 }
 
-WorkoutSession sessionById(String? id) =>
-    workoutSessions.firstWhere((s) => s.id == id, orElse: () => workoutSessions.first);
+WorkoutSession sessionById(String? id, {WorkoutProfile profile = WorkoutProfile.male}) => workoutSessions.firstWhere(
+  (s) => s.id == id,
+  orElse: () => workoutSessions.firstWhere((s) => s.profile == profile, orElse: () => workoutSessions.first),
+);

@@ -21,8 +21,12 @@ class CardioTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = BentoPalette.of(context);
     final t = context.text;
+    final isFemale = state.store.profile.isFemale;
     final walk12330 = state.timerFor(inclineWalk12330Plan.id);
-    final hiit = state.timerFor(hiitCardioPlan.id);
+    final secondaryFeatured = state.timerFor(isFemale ? hiitCardioPlan.id : inclineRunHiitPlan.id);
+    final morePlans = isFemale
+        ? [zone2WalkPlan, inclineRunHiitPlan, intervalWalkPlan, runWalkPlan]
+        : [zone2WalkPlan, hiitCardioPlan, intervalWalkPlan, runWalkPlan];
 
     String statusOf(IntervalTimer timer, String fallback) => timer.running
         ? shortClock(timer.remaining)
@@ -56,12 +60,12 @@ class CardioTab extends StatelessWidget {
               SizedBox(
                 width: 248,
                 child: _FeaturedCardioCard(
-                  title: 'Low-Impact HIIT',
-                  subtitle: '8 × 30s hard / 60s easy ergometer',
-                  meta: statusOf(hiit, '15 min · HIIT'),
+                  title: isFemale ? 'Low-Impact HIIT' : 'Incline Run HIIT',
+                  subtitle: isFemale ? '8 × 30s hard / 60s easy ergometer' : '8 × 45s incline run / 60s walk',
+                  meta: statusOf(secondaryFeatured, isFemale ? '15 min · HIIT' : '20 min · Run HIIT'),
                   icon: Icons.local_fire_department_rounded,
                   volt: false,
-                  onTap: () => onOpenTimer(hiit),
+                  onTap: () => onOpenTimer(secondaryFeatured),
                 ),
               ),
             ],
@@ -81,7 +85,7 @@ class CardioTab extends StatelessWidget {
               gap: 10,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final plan in [zone2WalkPlan, intervalWalkPlan, runWalkPlan])
+                for (final plan in morePlans)
                   _ProtocolCard(
                     title: plan.title,
                     subtitle: '${statusOf(state.timerFor(plan.id), '${plan.totalMinutes} min')} · ${plan.subtitle}',

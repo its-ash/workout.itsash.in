@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:theme/theme.dart';
 import 'package:workout/app_state.dart';
 import 'package:workout/core/intervals.dart';
+import 'package:workout/core/profile.dart';
 import 'package:workout/data/demos.dart';
 import 'package:workout/main.dart';
 import 'package:workout/platform/platform_channel.dart';
@@ -14,6 +15,7 @@ import 'package:workout/screens/interval_timer_dialog.dart';
 import 'package:workout/state/interval_timer.dart';
 import 'package:workout/state/rest_timer.dart';
 import 'package:workout/state/workout_store.dart';
+import 'package:workout/theme/bento_palette.dart';
 import 'package:workout/widgets/bento_widgets.dart';
 
 class FakePlatform implements WorkoutPlatform {
@@ -88,8 +90,9 @@ void main() {
 
   testWidgets('simple dashboard shows session, auto cardio last, and switches weeks/days', (tester) async {
     final (state, _) = await pumpApp(tester);
-    expect(find.text('Incline Push & Vertical Pull'), findsWidgets);
+    expect(find.text('Upper-Chest & Back Priority'), findsWidgets);
     expect(find.text('30° Incline Barbell Bench Press'), findsOneWidget);
+    expect(find.text('Bent-Forward Cable Crossover'), findsOneWidget);
     expect(find.text('12-3-30 Incline Walk'), findsOneWidget);
     expect(find.text('Your Progress'), findsNothing);
     expect(find.text('Session\nVolume'), findsNothing);
@@ -100,7 +103,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(state.store.session.id, 'ul-w1-lower-a');
     expect(find.text('High-Bar Barbell Back Squat'), findsOneWidget);
-    expect(find.text('Zone 2 Incline Walk'), findsOneWidget);
+    expect(find.text('Incline Run HIIT'), findsOneWidget);
 
     await tester.ensureVisible(find.text('W3 · Supersets'));
     await tester.tap(find.text('W3 · Supersets'));
@@ -127,7 +130,7 @@ void main() {
     expect(state.store.isActive, isTrue);
     expect(platform.calls, contains('screen:true'));
     expect(find.text('Stop'), findsOneWidget);
-    expect(find.text('EXERCISE 1 OF 8'), findsOneWidget);
+    expect(find.text('EXERCISE 1 OF 9'), findsOneWidget);
 
     // Log set 1 -> auto-starts rest timer.
     await tester.ensureVisible(find.text('Set 1'));
@@ -142,7 +145,7 @@ void main() {
     await tester.tap(find.text('Complete exercise'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(state.store.current, 1);
-    expect(find.text('EXERCISE 2 OF 8'), findsOneWidget);
+    expect(find.text('EXERCISE 2 OF 9'), findsOneWidget);
     expect(platform.calls.last, startsWith('notify:1:2/'));
 
     await tester.tap(find.text('Stop'));
@@ -211,13 +214,38 @@ void main() {
     expect(state.store.week, 2);
   });
 
-  testWidgets('settings ends with Updates and Developer', (tester) async {
-    await pumpApp(tester);
+  testWidgets('settings switches between Male Volt and Female Rose Pink variants', (tester) async {
+    final (state, _) = await pumpApp(tester);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Training Variant'), findsOneWidget);
     expect(find.byType(UiAppearanceSection), findsOneWidget);
     expect(find.byType(UiUpdateSection), findsOneWidget);
     expect(find.byType(UiDeveloperSection), findsOneWidget);
+
+    // Switch to Female variant -> Rose Pink accent + glute/posture routines.
+    await tester.tap(find.text('Female'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(state.store.profile, WorkoutProfile.female);
+    final femaleCtx = tester.element(find.text('Training Variant'));
+    expect(BentoPalette.of(femaleCtx).volt.fill, femaleWorkoutAccent);
+
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Posture, Back & Shoulders'), findsWidgets);
+    expect(find.text('Wide-Pronated Lat Pulldown'), findsOneWidget);
+    expect(find.text('High-Pulley Cable Rope Face Pull'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView).first, const Offset(-180, 0));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Lower A'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Glute Thrust & Axial Load'), findsWidgets);
+    expect(find.text('Barbell Hip Thrust'), findsOneWidget);
+    expect(find.text('Dumbbell Step-Up'), findsOneWidget);
+    expect(find.text('Seated Hip Abduction Machine'), findsOneWidget);
   });
 }

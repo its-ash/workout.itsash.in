@@ -5,15 +5,17 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/profile.dart';
 import '../core/sessions.dart';
 
-/// Selected split, progressive cycle week, session day, set tracking, weekly
-/// completion markers, and the wall-clock session timer.
+/// Selected variant profile, split, progressive cycle week, session day, set
+/// tracking, weekly completion markers, and the wall-clock session timer.
 class WorkoutStore extends ChangeNotifier {
   WorkoutStore._(this._prefs, {DateTime Function()? now}) : _now = now ?? DateTime.now {
+    _profile = WorkoutProfile.byName(_prefs.getString(_kProfile)) ?? WorkoutProfile.male;
     _split = SplitKind.byName(_prefs.getString(_kSplit)) ?? SplitKind.upperLower4;
     _week = _split.hasWeeklyCycle ? (_prefs.getInt(_kWeek) ?? 1).clamp(1, 5) : 1;
-    final pool = sessionsFor(_split, week: _week);
+    final pool = sessionsFor(_split, week: _week, profile: _profile);
     final saved = _prefs.getString(_kSession);
     _sessionId = pool.any((s) => s.id == saved) ? saved! : pool.first.id;
     _completedIds = (_prefs.getStringList(_kCompleted) ?? const []).toSet();
@@ -27,6 +29,7 @@ class WorkoutStore extends ChangeNotifier {
     }
   }
 
+  static const _kProfile = 'workout_profile_v1';
   static const _kSplit = 'split_kind_v2';
   static const _kWeek = 'cycle_week_v2';
   static const _kSession = 'session_id_v2';
@@ -38,6 +41,7 @@ class WorkoutStore extends ChangeNotifier {
   final SharedPreferences _prefs;
   final DateTime Function() _now;
 
+  late WorkoutProfile _profile;
   late SplitKind _split;
   late int _week;
   late String _sessionId;
@@ -52,10 +56,11 @@ class WorkoutStore extends ChangeNotifier {
   @visibleForTesting
   static WorkoutStore forTest(SharedPreferences prefs, {DateTime Function()? now}) => WorkoutStore._(prefs, now: now);
 
+  WorkoutProfile get profile => _profile;
   SplitKind get split => _split;
   int get week => _week;
-  WorkoutSession get session => sessionById(_sessionId);
-  List<WorkoutSession> get currentWeekSessions => sessionsFor(_split, week: _week);
+  WorkoutSession get session => sessionById(_sessionId, profile: _profile);
+  List<WorkoutSession> get currentWeekSessions => sessionsFor(_split, week: _week, profile: _profile);
 
   bool get isActive => _startedAt != null;
   DateTime? get startedAt => _startedAt;
@@ -81,12 +86,26 @@ class WorkoutStore extends ChangeNotifier {
     return total;
   }
 
-  /// Switches training split (e.g. 4-Day U/L, 3-Day Full-Body, 5-Day ULPPL, 6-Day PPL).
+  /// Switches between Male and Female training variants, adapting exercises,
+  /// schedules, coaching rules, and theme palette while keeping the same day slot.
+  void selectProfile(WorkoutProfile nextProfile) {
+    if (isActive || nextProfile == _profile) return;
+    final currentDayCode = session.dayCode;
+    _profile = nextProfile;
+    _week = _split.hasWeeklyCycle ? _week.clamp(1, 5) : 1;
+    final pool = sessionsFor(_split, week: _week, profile: _profile);
+    final match = pool.where((s) => s.dayCode == currentDayCode).firstOrNull;
+    _sessionId = (match ?? pool.first).id;
+    _persistSelection();
+    notifyListeners();
+  }
+
+  /// Switches training split (e.g. 4-Day U/L, 4-Day Targeted, 3-Day Full-Body, 5-Day Hybrid, 6-Day).
   void selectSplit(SplitKind nextSplit) {
     if (isActive || nextSplit == _split) return;
     _split = nextSplit;
     _week = nextSplit.hasWeeklyCycle ? _week.clamp(1, 5) : 1;
-    final pool = sessionsFor(_split, week: _week);
+    final pool = sessionsFor(_split, week: _week, profile: _profile);
     _sessionId = pool.first.id;
     _persistSelection();
     notifyListeners();
@@ -99,18 +118,19 @@ class WorkoutStore extends ChangeNotifier {
     if (clamped == _week) return;
     final currentDayCode = session.dayCode;
     _week = clamped;
-    final pool = sessionsFor(_split, week: _week);
+    final pool = sessionsFor(_split, week: _week, profile: _profile);
     final match = pool.where((s) => s.dayCode == currentDayCode).firstOrNull;
     _sessionId = (match ?? pool.first).id;
     _persistSelection();
     notifyListeners();
   }
 
-  /// Selects a specific session by id (syncing split and week if needed).
+  /// Selects a specific session by id (syncing profile, split, and week if needed).
   void selectSession(String id) {
     if (isActive) return;
     final target = workoutSessions.where((s) => s.id == id).firstOrNull;
     if (target == null) return;
+    _profile = target.profile;
     _split = target.split;
     _week = target.week;
     _sessionId = target.id;
@@ -220,6 +240,7 @@ class WorkoutStore extends ChangeNotifier {
   }
 
   void _persistSelection() {
+    _prefs.setString(_kProfile, _profile.name);
     _prefs.setString(_kSplit, _split.name);
     _prefs.setInt(_kWeek, _week);
     _prefs.setString(_kSession, _sessionId);

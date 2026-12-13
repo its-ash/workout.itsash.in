@@ -6,43 +6,123 @@ import 'package:workout/core/blueprint.dart';
 import 'package:workout/core/intervals.dart';
 import 'package:workout/core/matcher.dart';
 import 'package:workout/core/plan.dart';
+import 'package:workout/core/profile.dart';
 import 'package:workout/core/sessions.dart';
 import 'package:workout/core/stretches.dart';
 import 'package:workout/data/demos.dart';
 
 void main() {
   group('sessions & blueprint', () {
-    test('4-Day U/L has 5 weeks x 4 days with exact set volumes and cardio finisher last', () {
-      for (var w = 1; w <= 5; w++) {
-        final days = sessionsFor(SplitKind.upperLower4, week: w);
-        expect(days, hasLength(4), reason: 'week $w');
-        expect(days.map((s) => s.dayCode).toList(), ['upper-a', 'lower-a', 'upper-b', 'lower-b']);
+    test('4-Day U/L has 5 weeks x 4 days with exact set volumes and cardio finisher last for both variants', () {
+      for (final profile in WorkoutProfile.values) {
+        for (var w = 1; w <= 5; w++) {
+          final days = sessionsFor(SplitKind.upperLower4, week: w, profile: profile);
+          expect(days, hasLength(4), reason: '${profile.name} week $w');
+          expect(days.map((s) => s.dayCode).toList(), ['upper-a', 'lower-a', 'upper-b', 'lower-b']);
+          final actualSets = days.fold<int>(0, (a, s) => a + s.totalSets);
+          expect(actualSets, cycleWeekOf(w, profile: profile).plannedSets, reason: '${profile.name} week $w sets');
+        }
       }
       expect(workoutSessions.map((s) => s.id).toSet(), hasLength(workoutSessions.length));
       for (final s in workoutSessions) {
         expect(s.exercises.last.isCardio, isTrue, reason: '${s.id} must end with cardio');
       }
-      // Weeks 1, 2, 4 total 85 lifting sets; Week 3 supersets total 88 sets.
-      expect(sessionsFor(SplitKind.upperLower4, week: 1).fold<int>(0, (a, s) => a + s.totalSets), 85);
-      expect(sessionsFor(SplitKind.upperLower4, week: 2).fold<int>(0, (a, s) => a + s.totalSets), 85);
-      expect(sessionsFor(SplitKind.upperLower4, week: 3).fold<int>(0, (a, s) => a + s.totalSets), 88);
-      expect(sessionsFor(SplitKind.upperLower4, week: 4).fold<int>(0, (a, s) => a + s.totalSets), 85);
-      expect(sessionsFor(SplitKind.upperLower4, week: 5).fold<int>(0, (a, s) => a + s.totalSets), 50);
     });
 
-    test('alternative splits match report day counts', () {
-      expect(sessionsFor(SplitKind.fullBody3), hasLength(3));
-      expect(sessionsFor(SplitKind.hybridUlppl5), hasLength(5));
-      expect(sessionsFor(SplitKind.ppl6), hasLength(6));
-      for (final s in SplitKind.values) {
-        expect(scheduleForSplit(s), hasLength(7));
-        expect(volumeForSplit(s), isNotEmpty);
+    test('male and female match day-for-day across every split and week (same dayCode, weekday, focus)', () {
+      for (final split in SplitKind.values) {
+        final weeks = split.hasWeeklyCycle ? [1, 2, 3, 4, 5] : [1];
+        for (final w in weeks) {
+          final male = sessionsFor(split, week: w, profile: WorkoutProfile.male);
+          final female = sessionsFor(split, week: w, profile: WorkoutProfile.female);
+          expect(female.length, male.length, reason: '${split.name} w$w length');
+          for (var i = 0; i < male.length; i++) {
+            expect(female[i].dayCode, male[i].dayCode, reason: '${split.name} w$w #$i dayCode');
+            expect(female[i].weekday, male[i].weekday, reason: '${split.name} w$w #$i weekday');
+            expect(female[i].weekdayNumber, male[i].weekdayNumber, reason: '${split.name} w$w #$i weekdayNumber');
+            expect(female[i].focus, male[i].focus, reason: '${split.name} w$w #$i focus');
+          }
+        }
+        final maleSched = scheduleForSplit(split, profile: WorkoutProfile.male);
+        final femaleSched = scheduleForSplit(split, profile: WorkoutProfile.female);
+        for (var i = 0; i < 7; i++) {
+          expect(femaleSched[i].kind, maleSched[i].kind, reason: '${split.name} schedule day ${i + 1} kind');
+          expect(femaleSched[i].dayCode, maleSched[i].dayCode, reason: '${split.name} schedule day ${i + 1} dayCode');
+        }
       }
     });
 
-    test('sessionById falls back to the first session', () {
+    test('alternative splits match day counts, schedules, volumes and rules for both variants', () {
+      for (final profile in WorkoutProfile.values) {
+        expect(sessionsFor(SplitKind.targeted4, profile: profile), hasLength(4));
+        expect(sessionsFor(SplitKind.fullBody3, profile: profile), hasLength(3));
+        expect(sessionsFor(SplitKind.hybridUlppl5, profile: profile), hasLength(5));
+        expect(sessionsFor(SplitKind.ppl6, profile: profile), hasLength(6));
+        expect(recompGuardrailsFor(profile), hasLength(4));
+        expect(executionRulesFor(profile), hasLength(5));
+        for (final s in SplitKind.values) {
+          expect(scheduleForSplit(s, profile: profile), hasLength(7));
+          expect(volumeForSplit(s, profile: profile), isNotEmpty);
+        }
+      }
+    });
+
+    test('male chest-contour blueprint includes key study exercises', () {
+      final maleSessions = sessionsFor(SplitKind.targeted4, profile: WorkoutProfile.male);
+      final names = {
+        for (final s in maleSessions)
+          for (final e in s.exercises) e.name,
+      };
+      expect(
+        names,
+        containsAll([
+          '30° Incline Dumbbell Press',
+          'Bent-Forward Cable Crossover',
+          'Pec Deck Machine Fly',
+          'Flat Barbell Bench Press',
+          '15° Low-Incline Dumbbell Bench Press',
+          'Weighted Chest Dip',
+          'Horizontal Cable Fly',
+          'Feet-Elevated Push-Up',
+          'Weighted Front Plank',
+          'Cable Torso Rotation',
+          'Incline Run HIIT',
+        ]),
+      );
+    });
+
+    test('female variant includes glute triad, bone loading, posture and core exercises', () {
+      final femaleSessions = [
+        ...sessionsFor(SplitKind.upperLower4, week: 1, profile: WorkoutProfile.female),
+        ...sessionsFor(SplitKind.targeted4, profile: WorkoutProfile.female),
+      ];
+      final names = {
+        for (final s in femaleSessions)
+          for (final e in s.exercises) e.name,
+      };
+      expect(
+        names,
+        containsAll([
+          'Barbell Hip Thrust',
+          'High-Bar Barbell Back Squat',
+          'Barbell Romanian Deadlift',
+          'Barbell Sumo Deadlift',
+          'Dumbbell Step-Up',
+          'Dumbbell Bulgarian Split Squat',
+          'Seated Hip Abduction Machine',
+          'Side Bridge Hip Abduction',
+          'Cable Standing Hip Extension',
+          'Cable Pull-Through',
+          'High-Pulley Cable Rope Face Pull',
+          'Dead Bug',
+        ]),
+      );
+    });
+
+    test('sessionById falls back to the first session for profile', () {
       expect(sessionById('ul-w2-lower-a').dayLabel, 'Lower A');
       expect(sessionById('nope').id, 'ul-w1-upper-a');
+      expect(sessionById('nope', profile: WorkoutProfile.female).id, 'f-ul-w1-upper-a');
     });
   });
 
@@ -62,8 +142,8 @@ void main() {
     });
 
     test('estimates session length and formats clocks', () {
-      expect(estimateLiftingMinutes(sessionById('ul-w1-upper-a')), inInclusiveRange(45, 70));
-      expect(estimateMinutes(sessionById('ul-w1-upper-a')), inInclusiveRange(70, 105));
+      expect(estimateLiftingMinutes(sessionById('ul-w1-upper-a')), inInclusiveRange(50, 80));
+      expect(estimateMinutes(sessionById('ul-w1-upper-a')), inInclusiveRange(75, 115));
       expect(clockLabel(65), '01:05');
       expect(clockLabel(3725), '1:02:05');
       expect(shortClock(125), '2:05');
@@ -73,6 +153,7 @@ void main() {
   group('intervals', () {
     test('totals and range labels across separated conditioning protocols', () {
       expect(inclineWalk12330Plan.totalSeconds, 1800);
+      expect(inclineRunHiitPlan.totalSeconds, 1200);
       expect(hiitCardioPlan.totalSeconds, 900);
       expect(zone2WalkPlan.totalSeconds, 2100);
       expect(intervalWalkPlan.totalSeconds, 1200);

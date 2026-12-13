@@ -59,8 +59,8 @@ class SessionSummaryCard extends StatelessWidget {
     final s = summary.session;
     final exercises = summary.exercises;
     final eyebrow = s.split.hasWeeklyCycle
-        ? 'WEEK ${s.week} · ${cycleWeekOf(s.week).shortName.toUpperCase()} · ${s.dayLabel.toUpperCase()}'
-        : '${s.split.shortLabel.toUpperCase()} · ${s.dayLabel.toUpperCase()}';
+        ? 'WEEK ${s.week} · ${cycleWeekOf(s.week, profile: s.profile).shortName.toUpperCase()} · ${s.dayLabel.toUpperCase()}'
+        : '${s.split.shortLabelFor(s.profile).toUpperCase()} · ${s.dayLabel.toUpperCase()}';
 
     return Container(
       width: width,
@@ -161,7 +161,7 @@ class SessionSummaryCard extends StatelessWidget {
                         child: Text(
                           exercises[i].isCardio ? 'END' : (exercises[i].pair ?? '${i + 1}'.padLeft(2, '0')),
                           style: t.labelSmall?.copyWith(
-                            color: b.volt.fill,
+                            color: context.colors.isDark ? b.volt.fill : b.volt.muted,
                             fontWeight: FontWeight.w800,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -207,7 +207,7 @@ class _Stat extends StatelessWidget {
     final b = BentoPalette.of(context);
     return Column(
       children: [
-        Icon(icon, size: 16, color: b.volt.fill),
+        Icon(icon, size: 16, color: context.colors.isDark ? b.volt.fill : b.volt.muted),
         const SizedBox(height: 4),
         Text(
           value,

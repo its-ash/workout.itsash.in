@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workout/core/intervals.dart';
+import 'package:workout/core/profile.dart';
 import 'package:workout/core/sessions.dart';
 import 'package:workout/state/interval_timer.dart';
 import 'package:workout/state/rest_timer.dart';
@@ -16,13 +17,42 @@ void main() {
   });
 
   group('WorkoutStore', () {
-    test('defaults to 4-Day Upper/Lower Week 1 Upper A', () async {
+    test('defaults to Male 4-Day Upper/Lower Week 1 Upper A', () async {
       final s = WorkoutStore.forTest(await SharedPreferences.getInstance(), now: clock);
+      expect(s.profile, WorkoutProfile.male);
       expect(s.split, SplitKind.upperLower4);
       expect(s.week, 1);
       expect(s.session.id, 'ul-w1-upper-a');
       expect(s.isActive, isFalse);
       s.dispose();
+    });
+
+    test('switching profile keeps same day slot, persists, and locks while active', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final s = WorkoutStore.forTest(prefs, now: clock);
+      s.selectSplit(SplitKind.ppl6);
+      s.selectDayCode('push-b');
+      expect(s.session.id, 'ppl-push-b');
+
+      s.selectProfile(WorkoutProfile.female);
+      expect(s.profile, WorkoutProfile.female);
+      expect(s.session.id, 'f-ppl-push-b');
+      expect(s.session.focus, FocusArea.push);
+
+      s.selectSplit(SplitKind.targeted4);
+      expect(s.session.id, 'f-sculpt-d1');
+
+      final restored = WorkoutStore.forTest(prefs, now: clock);
+      expect(restored.profile, WorkoutProfile.female);
+      expect(restored.split, SplitKind.targeted4);
+      expect(restored.session.id, 'f-sculpt-d1');
+
+      restored.start();
+      restored.selectProfile(WorkoutProfile.male);
+      expect(restored.profile, WorkoutProfile.female, reason: 'profile is locked while a session runs');
+      restored.stop();
+      s.dispose();
+      restored.dispose();
     });
 
     test('switching week preserves day slot and persists', () async {
