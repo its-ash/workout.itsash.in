@@ -33,7 +33,7 @@ class HealthPrivacy : Activity() {
     }
 }
 
-class HealthSync(activity: FragmentActivity, engine: FlutterEngine) {
+class HealthSync(private val activity: FragmentActivity) {
     private var pending: MethodChannel.Result? = null
     private val prefs = activity.settings()
     private val request = activity.registerForActivityResult(
@@ -45,7 +45,7 @@ class HealthSync(activity: FragmentActivity, engine: FlutterEngine) {
         pending = null
     }
 
-    init {
+    fun attach(engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, "workout/health").setMethodCallHandler { call, result ->
             activity.lifecycleScope.launch {
                 try {

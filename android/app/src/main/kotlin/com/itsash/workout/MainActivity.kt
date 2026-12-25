@@ -40,11 +40,18 @@ import io.flutter.plugin.common.MethodChannel
  * - `cancelNotification(id)`.
  */
 class MainActivity : FlutterFragmentActivity() {
+    private lateinit var health: HealthSync
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        health = HealthSync(this)
+        super.onCreate(savedInstanceState)
+    }
+
     private var tone: ToneGenerator? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        HealthSync(this, flutterEngine)
+        health.attach(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "beep" -> {

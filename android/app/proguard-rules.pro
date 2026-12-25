@@ -1,0 +1,2 @@
+-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }
+-keep class com.itsash.workout.HealthWorker { public <init>(android.content.Context, androidx.work.WorkerParameters); }
