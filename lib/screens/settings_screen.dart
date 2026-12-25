@@ -1,3 +1,4 @@
+import '../platform/health.dart';
 import 'package:flutter/material.dart';
 import 'package:theme/theme.dart';
 
@@ -86,9 +87,9 @@ class SettingsScreen extends StatelessWidget {
                 header: 'Privacy',
                 children: [
                   const UiListTile(
-                    'Everything stays on this phone',
+                    'Optional sharing',
                     subtitle:
-                        'No account, no ads, no tracking. Workout uses the internet only to check for app '
+                        'Authorized apps can read shared Health Connect records. Workout uses the internet only to check for app '
                         'updates. "Export to Calendar" hands the session to your calendar app and saves the summary image to '
                         'Pictures/Workout.',
                     icon: Icons.lock_rounded,
@@ -104,6 +105,8 @@ class SettingsScreen extends StatelessWidget {
                     ),
                 ],
               ),
+              const UiGap(UiSpace.lg),
+              const HealthSection(),
               const UiGap(UiSpace.lg),
               const UiAppearanceSection(),
               const UiGap(UiSpace.lg),

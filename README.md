@@ -8,6 +8,8 @@ The Android version of the Workout web app. The original Nuxt PWA is kept on the
 
 ## Features
 
+- **Google Health**. In Workout Settings, select **Connect and auto-sync** and grant exercise write access. In Google Health, open **Connections → Partner apps** and allow exercise imports from Health Connect. Workout queues new completed sessions and standalone cardio when the timer finishes. Set counts appear in session notes. Disconnect stops future writes. Manage existing records in Health Connect.
+
 - **4-Week Progressive Rotation + Week 5 Deload** (4-Day Upper/Lower default): Controlled Full-ROM Foundation (Week 1), Heavy Mechanical Tension (Week 2), Antagonist Supersets (Week 3), Peak Intensification with final-set finishers (Week 4), and Recovery Deload (Week 5).
 - **4 Evidence-Based Splits**: Switch anytime between 4-Day Upper/Lower, 3-Day Full-Body, 5-Day Hybrid ULPPL, and 6-Day Push/Pull/Legs.
 - **Auto Cardio Finisher**: Every workout session appends a matched conditioning protocol (12-3-30 Incline Walk, Zone 2 Walk, Low-Impact HIIT, or Interval Walking) with full-screen audio-cued timers.

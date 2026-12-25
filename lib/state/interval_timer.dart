@@ -1,3 +1,4 @@
+import '../platform/health.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -56,6 +57,8 @@ class IntervalTimer extends ChangeNotifier {
   void start() {
     if (running) return;
     if (finished) _elapsed = 0;
+    if (_elapsed == 0) _prefs.remove('${_key}_embedded');
+    if (_prefs.containsKey('session_start_ms')) _prefs.setBool('${_key}_embedded', true);
     _base = _elapsed;
     _anchor = _now();
     _save();
@@ -93,6 +96,12 @@ class IntervalTimer extends ChangeNotifier {
     if (a == null) return;
     final e = _base + _now().difference(a).inSeconds;
     if (e >= plan.totalSeconds) {
+      final end = a.add(Duration(seconds: plan.totalSeconds - _base));
+      final start = end.subtract(Duration(seconds: plan.totalSeconds));
+      if (!_prefs.containsKey('session_start_ms') && !_prefs.containsKey('${_key}_embedded')) {
+        unawaited(saveExercise(plan.title, start, end, cardio: plan.id));
+      }
+      _prefs.remove('${_key}_embedded');
       _elapsed = plan.totalSeconds;
       _anchor = null;
       _ticker?.cancel();
@@ -139,6 +148,12 @@ class IntervalTimer extends ChangeNotifier {
     final a = _anchor!;
     final e = _base + _now().difference(a).inSeconds;
     if (e >= plan.totalSeconds) {
+      final end = a.add(Duration(seconds: plan.totalSeconds - _base));
+      final start = end.subtract(Duration(seconds: plan.totalSeconds));
+      if (!_prefs.containsKey('session_start_ms') && !_prefs.containsKey('${_key}_embedded')) {
+        unawaited(saveExercise(plan.title, start, end, cardio: plan.id));
+      }
+      _prefs.remove('${_key}_embedded');
       _elapsed = plan.totalSeconds;
       _anchor = null;
       _save();

@@ -1,3 +1,4 @@
+import '../platform/health.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:theme/theme.dart';
@@ -141,7 +142,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (choice == null || choice == 'cancel') return;
     _s.restTimer.skip();
     final session = store.session;
+    final notes = [
+      for (final (i, exercise) in session.exercises.indexed)
+        if (store.setsDoneFor(i) > 0) '${exercise.name}: ${store.setsDoneFor(i)} sets',
+    ].join('\n');
     final times = store.stop();
+    if (times != null && (times.completedSets > 0 || times.end.difference(times.begin).inSeconds >= 60)) {
+      saveExercise(session.title, times.begin, times.end, notes: notes).then((message) {
+        if (mounted && message != null) UiToast.show(context, message);
+      });
+    }
     if (choice != 'export' || times == null || !mounted) return;
     await SessionCompleteSheet.show(
       context,
